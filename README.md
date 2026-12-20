@@ -2,11 +2,11 @@
 
 <img src="https://giffiles.alphacoders.com/212/212508.gif" alt="">
 
-**Have you ever wondered how cool it would be to have your own assistant? Imagine how easier it would be doing Wikipedia searches without opening web browsers, and performing many other daily tasks like playing music with the help of a single voice command, opening different browsers in just a voice command.**
+**Have you ever wondered how cool it would be to have your own assistant? Imagine how easy it would be to search Wikipedia without opening a browser, play music, open websites or take screenshots with a single voice command.**
 
-**This project is simple desktop voice assistant built with python named as “Jarvis Desktop Voice Assistant”. This project is fully completed and error free. It was compiled in VS Code Editor.**
+**Jarvis is a simple, beginner-friendly desktop voice assistant built with Python. It runs on Windows, macOS and Linux and understands both English and French.**
 
-**🔸 Let's be honest, it's not as intelligent as in the movie, but it can do a lot of cool things and automate your daily tasks you do on your personal computers/laptops.**
+**🔸 Let's be honest, it's not as intelligent as in the movie, but it can do a lot of cool things and automate the daily tasks you do on your computer.**
 
 ## 📌Built with
 
@@ -14,97 +14,107 @@
 
 ## 📌 Features
 
-Jarvis is now more powerful and bilingual! Some of its key features include:
+| Say something like... | What Jarvis does |
+|---|---|
+| "What time is it?" / "What's the date?" | Tells the current time or date |
+| "Wikipedia Alan Turing" | Reads a short Wikipedia summary |
+| "Search Google for Python tutorials" | Opens a Google search in your browser |
+| "Open YouTube" / "Open Google" / "Open github dot com" | Opens the website |
+| "Play music" / "Play music Believer" | Plays a random (or matching) song from your `Music` folder |
+| "Take a screenshot" | Saves a timestamped screenshot to your `Pictures` folder |
+| "Tell me a joke" | Tells a programming joke |
+| "Remember that the meeting is at 10" / "Do you remember?" | Saves a note and reads it back later |
+| "Change your name" | Lets you give the assistant a new name |
+| "Help" | Lists everything Jarvis can do |
+| "Shutdown" / "Restart" | Shuts down or restarts the computer **after asking for confirmation** |
+| "Exit" / "Go offline" | Stops the assistant |
 
-- **Bilingual Support (FR/EN)**: Native ability to understand and respond in both French and English.
-- **Cross-Platform**: Fully compatible with Linux (Fedora, Ubuntu/Debian) and Windows.
-- **Greet User**: Greets you based on the time of day.
-- **Time & Date**: Tells you the current time and date in the chosen language.
-- **System Control**: Restart or Shut down your system via voice commands.
-- **Web Browsing**: Open YouTube, Google, or any website.
-- **Wikipedia**: Search for information and get a voice summary.
-- **Entertainment**: Play music from your local library or tell jokes.
-- **Productivity**: Take screenshots and save notes.
+Other highlights:
 
-## 📌 Key Advantages
+- **Bilingual (English / French)**: run with `--lang fr` to talk to Jarvis in French.
+- **Text mode**: run with `--text` to type commands instead of speaking. Handy if you don't have a microphone or PyAudio won't install.
+- **Greets you** based on the time of day.
 
-Why choose this version of Jarvis?
+## 📌Requirements
 
-1.  **Seamless Bilingualism**: No need to manually switch languages. Jarvis detects the intent and adapts its voice and vocabulary dynamically.
-2.  **Linux Ready**: Optimized for modern Linux environments using `systemctl` for power management and `xdg-open` for media.
-3.  **Modular Architecture**: Built with a centralized translation system (`STRINGS` dictionary), making it extremely easy to add new languages or modify existing ones.
-4.  **Zero-Latency Logic**: Optimized command handling replacing complex decision trees with a lean, mapping-based approach.
-5.  **Clean & Maintainable**: Refactored according to NASA-inspired coding standards for maximum reliability.
-
-## Requirements
-
-Python 3.6+
+- Python **3.8 or newer**
+- A microphone (not needed in `--text` mode)
+- An internet connection (speech recognition uses Google's free Web Speech API, plus Wikipedia)
 
 ## 📌Installation
 
-1. **Fork The Repository**
-   - Click the "Fork" button on the top right corner of the repository page.
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant.git
+   cd Jarvis-Desktop-Voice-Assistant
+   ```
+   > Want to contribute? Fork the repository first and clone your fork instead.
 
-2. **Clone The Repository**
-   - Clone the forked repository to your local machine:
+2. **Create and activate a virtual environment**
+   ```bash
+   python -m venv .venv
+   ```
+   - Windows: `.venv\Scripts\activate`
+   - macOS / Linux: `source .venv/bin/activate`
+
+   Your prompt should now start with `(.venv)`.
+
+3. **Install system dependencies (macOS / Linux only)**
+
+   PyAudio needs the PortAudio library, and screenshots on Linux need a few extra packages:
+   - **Ubuntu / Debian:**
      ```bash
-     git clone <URL>
-     cd Jarvis-Desktop-Voice-Assistant
+     sudo apt-get install -y portaudio19-dev python3-dev python3-tk scrot espeak-ng
+     ```
+   - **Fedora:**
+     ```bash
+     sudo dnf install -y portaudio-devel python3-devel python3-tkinter scrot espeak-ng
+     ```
+   - **macOS** (with [Homebrew](https://brew.sh)):
+     ```bash
+     brew install portaudio
      ```
 
-3.  **Create and Activate a Virtual Environment**
-     - Create a virtual environment:
-     ```bash
-     python -m venv .venv
-     ```
-   - Activate the virtual environment:
-     - For Windows:
-       ```bash
-       .venv\Scripts\activate
-       ```
-     - For macOS/Linux:
-       ```bash
-       source .venv/bin/activate
-       ```
-   - This activates the virtual environment and should look like `(venv) directory/of/your/project>`
+4. **Install the Python requirements**
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-### 4. Install Requirements
+5. **Run the assistant**
+   ```bash
+   python Jarvis/jarvis.py              # English, voice input
+   python Jarvis/jarvis.py --lang fr    # French
+   python Jarvis/jarvis.py --text       # type commands instead of speaking
+   ```
+   Now enjoy your own assistant!
 
-- Install all the requirements given in **[requirements.txt](https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/blob/main/requirements.txt)** by running the command `pip install -r requirements.txt`
+6. **Deactivate the virtual environment** when you're done:
+   ```bash
+   deactivate
+   ```
 
-### 5. System Prerequisites (Linux Only)
+## 📌Troubleshooting
 
-Before running Jarvis on Linux, you need to install some system dependencies:
+| Problem | Fix |
+|---|---|
+| `Could not find PyAudio` / `No module named 'pyaudio'` | Run `pip install PyAudio`. On macOS/Linux, install PortAudio first (step 3). As a fallback, run with `--text`. |
+| `error: Microsoft Visual C++ 14.0 is required` while installing PyAudio | Upgrade pip (`python -m pip install --upgrade pip`) so it can use the prebuilt wheel, or install the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/). |
+| `No module named 'distutils'`, `'aifc'` or `'audioop'` (Python 3.12+) | You're using an old copy of the requirements. Pull the latest version and reinstall with `pip install -r requirements.txt`. |
+| Jarvis never hears you | Check your default microphone in your OS sound settings, and speak after "Listening..." appears. |
+| `The speech recognition service is unavailable` | Speech recognition needs an internet connection. |
+| Jarvis speaks with the wrong voice/language | Install an English or French text-to-speech voice in your OS settings. On Linux, install `espeak-ng`. |
 
-- **For Ubuntu/Debian:**
-  ```bash
-  sudo apt-get install -y python3-tk python3-dev scrot
-  ```
-- **For Fedora:**
-  ```bash
-  sudo dnf install -y python3-tkinter python3-devel scrot
-  ```
+## 📌Running the tests
 
-### 6. Install PyAudio
-   - Follow the instructions given **[here](https://stackoverflow.com/questions/52283840/i-cant-install-pyaudio-on-windows-how-to-solve-error-microsoft-visual-c-14)**
-
-6. **Run the Assistant**
-  - Run the main script:
-    ```bash
-    python jarvis.py
-    ```
-  - Now Enjoy with your own assistant !!!!
-
-7. **Deactivate the Virtual Environment**
-   - After you're done, deactivate the virtual environment:
-     ```bash
-     deactivate
-     ```
+```bash
+pip install pytest ruff
+pytest
+ruff check .
+```
 
 ## 📌Contributing
 
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
-
+Pull requests are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. For major changes, open an issue to discuss what you'd like to change.
 ## 📌Author
 
 👤 **Kishan Kumar Rai**
