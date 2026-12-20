@@ -1,2 +1,13 @@
-.venv
+.venv*/
+venv/
 /.idea
+/.vscode
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+
+# Created by Jarvis at runtime
+Jarvis/assistant_name.txt
+Jarvis/notes.txt
