@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Installation help / Troubleshooting
+    url: https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant#troubleshooting
+    about: Most setup problems (PyAudio, microphone, distutils) are answered here.

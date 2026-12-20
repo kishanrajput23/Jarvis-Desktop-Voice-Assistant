@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in Jarvis doesn't work as described in the README
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please check the [Troubleshooting](https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant#troubleshooting) section first, since most installation problems (PyAudio, microphone, distutils) are covered there.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you say or type, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Full error message
+      description: Paste the complete terminal output, including the traceback.
+      render: shell
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      description: Output of `python --version`
+      placeholder: Python 3.12.1
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How did you run Jarvis?
+      options:
+        - Voice mode (python Jarvis/jarvis.py)
+        - Text mode (python Jarvis/jarvis.py --text)
+        - French (--lang fr)

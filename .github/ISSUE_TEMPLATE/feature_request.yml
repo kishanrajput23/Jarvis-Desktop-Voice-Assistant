@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a new command or improvement for Jarvis
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Jarvis to do?
+      description: Describe the feature and give an example of what you would say to trigger it.
+      placeholder: 'Say "what''s the weather" and Jarvis reads the forecast for my city.'
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it useful?
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I'd like to implement this myself
