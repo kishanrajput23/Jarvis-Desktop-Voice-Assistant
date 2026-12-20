@@ -112,6 +112,10 @@ pytest
 ruff check .
 ```
 
+## 📌Project Presentation
+
+The original project presentation (PowerPoint) is available as a download on the [Releases page](https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/releases/latest/download/Jarvis-Project-Presentation.pptx).
+
 ## 📌Contributing
 
 Pull requests are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. For major changes, open an issue to discuss what you'd like to change.
