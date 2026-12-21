@@ -2,46 +2,125 @@
 
 <img src="https://giffiles.alphacoders.com/212/212508.gif" alt="">
 
-**Have you ever wondered how cool it would be to have your own assistant? Imagine how easy it would be to search Wikipedia without opening a browser, play music, open websites or take screenshots with a single voice command.**
+[![CI](https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/actions/workflows/ci.yml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white)
+![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+![Languages](https://img.shields.io/badge/speaks-English%20%7C%20Fran%C3%A7ais%20%7C%20%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80-orange)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/kishanrajput23/Jarvis-Desktop-Voice-Assistant?style=social)](https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/stargazers)
 
-**Jarvis is a simple, beginner-friendly desktop voice assistant built with Python. It runs on Windows, macOS and Linux and understands both English and French.**
+**Have you ever wondered how cool it would be to have your own assistant? Imagine how easy it would be to check the weather, set a timer, search Wikipedia, play music or take screenshots with a single voice command.**
 
-**🔸 Let's be honest, it's not as intelligent as in the movie, but it can do a lot of cool things and automate the daily tasks you do on your computer.**
+**Jarvis is a simple, beginner-friendly desktop voice assistant built with Python. It runs on Windows, macOS and Linux and understands English, French and Hindi.**
+
+**🔸 Let's be honest, it's not as intelligent as in the movie, but it can do a lot of cool things and automate the daily tasks you do on your computer — and with the optional AI mode it can answer almost anything.**
+
+## 📌Contents
+
+- [Demo](#demo)
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Built with](#built-with)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Add your own command](#add-your-own-command)
+- [Troubleshooting](#troubleshooting)
+- [Running the tests](#running-the-tests)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+
+## 📌Demo
+
+<img src="Images/gui.png" alt="The Jarvis window: an animated orb above the conversation, with a text box and a Speak button" width="420">
+
+The window above opens with `--gui`, and there's a screenshot of every feature in the [detailed walkthrough](Jarvis/README.md). In the terminal (`--text` mode shown here, voice mode looks the same) a session looks like this:
+
+```text
+Jarvis: Welcome back, Tony!
+Jarvis: Good evening!
+Jarvis: Jarvis at your service. How may I assist you?
+You: what's the weather in mumbai
+Jarvis: Right now in Mumbai it's 25 degrees Celsius with some clouds, and the wind is at 8 kilometres per hour.
+You: remind me in 10 minutes to stretch
+Jarvis: Okay, I'll remind you in 10 minutes to stretch.
+You: what is 25 times 4
+Jarvis: 25 * 4 equals 100.
+You: alan turing according to wikipedia
+Jarvis: Searching Wikipedia for alan turing...
+Jarvis: Alan Mathison Turing was an English mathematician and logician widely regarded as the father of theoretical computer science. ...
+```
+
+## 📌Features
+
+| Say something like... | What Jarvis does |
+|---|---|
+| "What time is it?" / "What's the date?" | Tells the current time or date |
+| "What's the weather in Paris?" | Tells the current weather ([Open-Meteo](https://open-meteo.com), no API key needed) |
+| "Wikipedia Alan Turing" / "Alan Turing according to Wikipedia" | Reads a short Wikipedia summary |
+| "Search Google for Python tutorials" | Opens a Google search in your browser |
+| "Open YouTube" / "Open github dot com" / "Open calculator" | Opens a website or an app |
+| "Play music" / "Play Believer" | Plays a random (or matching) song from your `Music` folder |
+| "Set a timer for 5 minutes" / "Remind me in 10 minutes to call mom" / "Set an alarm for 7:30 am" | Timers, reminders and alarms, spoken when they're due. "Cancel all timers" cancels them |
+| "What is 25 times 4?" / "Square root of 144" | Does maths |
+| "Volume up" / "Volume down" / "Mute" | Changes the system volume |
+| "Battery" / "System info" | Battery level, CPU and memory usage |
+| "Take a screenshot" | Saves a timestamped screenshot to your `Pictures` folder |
+| "Tell me a joke" | Tells a programming joke |
+| "Remember that the meeting is at 10" / "Read my notes" / "Forget everything" | Saves notes, reads them all back, clears them |
+| "Call me Tony" / "Change your name" | Learns your name for greetings / gives the assistant a new name |
+| "Help" | Lists everything Jarvis can do |
+| "Shutdown" / "Restart" | Shuts down or restarts the computer **after asking for confirmation** |
+| "Exit" / "Go offline" | Stops the assistant |
+| *Anything else* | With `--ai`, asks an AI model such as a local [Ollama](https://ollama.com) model or OpenAI |
+
+Other highlights:
+
+- **Three languages**: English, French (`--lang fr`) and Hindi (`--lang hi`).
+- **Graphical window** (`--gui`) with an animated orb, the conversation history and push-to-talk.
+- **"Hey Jarvis" wake word** (`--wake-word`), detected offline so nothing leaves your computer until you call it.
+- **Offline speech recognition** (`--offline`) with [Vosk](https://alphacephei.com/vosk/).
+- **Text mode** (`--text`) to type commands instead of speaking. Handy if you don't have a microphone or PyAudio won't install.
+- **Your own shortcuts**: add websites and apps in a [settings file](#configuration).
+- **Robust**: if a command fails, Jarvis tells you and keeps running.
+
+## 📌How it works
+
+```mermaid
+flowchart LR
+    A["🎙️ Microphone"] --> W{"Wake word?<br/>(optional)"}
+    W --> B["Speech to text<br/>Google or Vosk"]
+    T["⌨️ Keyboard / window"] --> C
+    B --> C["Find the command<br/>(longest matching phrase)"]
+    C -->|matched| D["Run the command<br/>weather, timer, notes..."]
+    C -->|no match| E["Maths, then the AI model<br/>(if enabled)"]
+    D --> F["🔊 Text to speech<br/>pyttsx3"]
+    E --> F
+```
+
+1. Jarvis listens on your microphone (optionally waiting for "Hey Jarvis" first) and turns your speech into text.
+2. It looks for a known trigger phrase in the text. When several match, the longest one wins, so "search Google for how to shut down" searches instead of shutting down.
+3. The matching command runs and Jarvis speaks the answer.
 
 ## 📌Built with
 
 <code><img height="30" src="https://raw.githubusercontent.com/github/explore/80688e429a7d4ef2fca1e82350fe8e3517d3494d/topics/python/python.png"></code>
 
-## 📌 Features
-
-| Say something like... | What Jarvis does |
+| Library | Used for |
 |---|---|
-| "What time is it?" / "What's the date?" | Tells the current time or date |
-| "Wikipedia Alan Turing" | Reads a short Wikipedia summary |
-| "Search Google for Python tutorials" | Opens a Google search in your browser |
-| "Open YouTube" / "Open Google" / "Open github dot com" | Opens the website |
-| "Play music" / "Play music Believer" | Plays a random (or matching) song from your `Music` folder |
-| "Take a screenshot" | Saves a timestamped screenshot to your `Pictures` folder |
-| "Tell me a joke" | Tells a programming joke |
-| "Remember that the meeting is at 10" / "Do you remember?" | Saves a note and reads it back later |
-| "Change your name" | Lets you give the assistant a new name |
-| "Help" | Lists everything Jarvis can do |
-| "Shutdown" / "Restart" | Shuts down or restarts the computer **after asking for confirmation** |
-| "Exit" / "Go offline" | Stops the assistant |
-
-Other highlights:
-
-- **Bilingual (English / French)**: run with `--lang fr` to talk to Jarvis in French.
-- **Text mode**: run with `--text` to type commands instead of speaking. Handy if you don't have a microphone or PyAudio won't install.
-- **Greets you** based on the time of day.
-
-## 📌Requirements
-
-- Python **3.8 or newer**
-- A microphone (not needed in `--text` mode)
-- An internet connection (speech recognition uses Google's free Web Speech API, plus Wikipedia)
+| [SpeechRecognition](https://pypi.org/project/SpeechRecognition/) + [PyAudio](https://pypi.org/project/PyAudio/) | Listening on the microphone and speech-to-text |
+| [pyttsx3](https://pypi.org/project/pyttsx3/) | Offline text-to-speech with your system's voices |
+| [requests](https://pypi.org/project/requests/) | Wikipedia, weather and AI APIs |
+| [PyAutoGUI](https://pypi.org/project/PyAutoGUI/) + [Pillow](https://pypi.org/project/pillow/) | Screenshots (and volume keys on Windows) |
+| [psutil](https://pypi.org/project/psutil/) | Battery, CPU and memory information |
+| [pyjokes](https://pypi.org/project/pyjokes/) | Programming jokes |
+| tkinter (built into Python) | The `--gui` window |
+| [openWakeWord](https://github.com/dscripka/openWakeWord) *(optional)* | "Hey Jarvis" wake word |
+| [Vosk](https://alphacephei.com/vosk/) *(optional)* | Offline speech recognition |
 
 ## 📌Installation
+
+**Requirements:** Python **3.10 or newer**, a microphone (not needed in `--text` mode) and an internet connection (for Google speech recognition, Wikipedia and weather; not needed for speech with `--offline`).
 
 1. **Clone the repository**
    ```bash
@@ -61,30 +140,35 @@ Other highlights:
 
 3. **Install system dependencies (macOS / Linux only)**
 
-   PyAudio needs the PortAudio library, and screenshots on Linux need a few extra packages:
+   PyAudio needs the PortAudio library, and screenshots and the window on Linux need a few extra packages:
    - **Ubuntu / Debian:**
      ```bash
-     sudo apt-get install -y portaudio19-dev python3-dev python3-tk scrot espeak-ng
+     sudo apt-get install -y portaudio19-dev python3-dev python3-tk scrot espeak-ng pulseaudio-utils
      ```
    - **Fedora:**
      ```bash
-     sudo dnf install -y portaudio-devel python3-devel python3-tkinter scrot espeak-ng
+     sudo dnf install -y portaudio-devel python3-devel python3-tkinter scrot espeak-ng pulseaudio-utils
      ```
    - **macOS** (with [Homebrew](https://brew.sh)):
      ```bash
      brew install portaudio
      ```
 
-4. **Install the Python requirements**
+4. **Install Jarvis**
    ```bash
    pip install -r requirements.txt
+   ```
+   Or install it as a package, which also gives you a `jarvis` command you can run from anywhere:
+   ```bash
+   pip install .              # the basics
+   pip install ".[wakeword]"  # + "Hey Jarvis" wake word
+   pip install ".[offline]"   # + offline speech recognition
+   pip install ".[all]"       # everything
    ```
 
 5. **Run the assistant**
    ```bash
-   python Jarvis/jarvis.py              # English, voice input
-   python Jarvis/jarvis.py --lang fr    # French
-   python Jarvis/jarvis.py --text       # type commands instead of speaking
+   python Jarvis/jarvis.py              # or just: jarvis
    ```
    Now enjoy your own assistant!
 
@@ -93,6 +177,73 @@ Other highlights:
    deactivate
    ```
 
+## 📌Usage
+
+| Command | What it does |
+|---|---|
+| `python Jarvis/jarvis.py` | Voice mode in English |
+| `python Jarvis/jarvis.py --lang fr` | Speak French (`--lang hi` for Hindi). You can also set `JARVIS_LANG` or `language` in the settings file |
+| `python Jarvis/jarvis.py --text` | Type commands instead of speaking |
+| `python Jarvis/jarvis.py --gui` | Open the window. Type, or press **🎤 Speak** to talk |
+| `python Jarvis/jarvis.py --wake-word` | Wait for "Hey Jarvis" before each command (needs `pip install openwakeword`) |
+| `python Jarvis/jarvis.py --offline` | Recognize speech without the internet (needs `pip install vosk`; downloads a ~40 MB model the first time) |
+| `python Jarvis/jarvis.py --ai` | Answer questions Jarvis doesn't know with an AI model (see [AI answers](#ai-answers)) |
+
+Options can be combined, for example `python Jarvis/jarvis.py --wake-word --offline --ai`.
+
+## 📌Configuration
+
+On its first run Jarvis creates a settings file at `~/.jarvis/config.json` (`C:\Users\<you>\.jarvis\config.json` on Windows). Your notes are saved next to it in `notes.txt`. Set the `JARVIS_HOME` environment variable to use a different folder.
+
+```json
+{
+  "assistant_name": "Jarvis",
+  "user_name": "Tony",
+  "language": "en",
+  "city": "Mumbai",
+  "voice_rate": 170,
+  "music_folder": "D:/Songs",
+  "websites": { "my blog": "https://example.com" },
+  "apps": { "spotify": "start spotify:", "notes app": "notepad C:/notes.txt" },
+  "ai": { "enabled": false, "base_url": "http://localhost:11434/v1", "model": "llama3.2" }
+}
+```
+
+| Setting | Meaning |
+|---|---|
+| `assistant_name` / `user_name` | What the assistant is called / what it calls you. You can also change these by voice |
+| `language` | `en`, `fr` or `hi` |
+| `city` | Used when you just say "what's the weather" |
+| `voice_rate` | Speaking speed in words per minute |
+| `music_folder` | Where to look for songs (default: your `Music` folder) |
+| `websites` | Extra "open ..." shortcuts. YouTube, Google, Gmail, GitHub, Stack Overflow and Wikipedia are built in |
+| `apps` | Extra apps to open: the name you say, then the command to run. Notepad, Calculator, VS Code and a few more are built in |
+| `ai` | Settings for [AI answers](#ai-answers) |
+
+### AI answers
+
+With `--ai` (or `"enabled": true`), anything Jarvis doesn't recognise is sent to an AI model, and it remembers the last few questions so you can ask follow-ups. Any OpenAI-compatible API works:
+
+- **Free and private, on your computer:** install [Ollama](https://ollama.com), run `ollama pull llama3.2`, and keep the default settings.
+- **OpenAI:** set `"base_url": "https://api.openai.com/v1"` and `"model": "gpt-4o-mini"`, then put your key in the `OPENAI_API_KEY` (or `JARVIS_AI_API_KEY`) environment variable. Keys are never stored in `config.json`.
+
+## 📌Add your own command
+
+Teaching Jarvis something new takes a few lines. Add a method to the `Jarvis` class in [`Jarvis/jarvis.py`](Jarvis/jarvis.py) and decorate it with `@command`, listing the phrases that should trigger it in each language:
+
+```python
+    @command(en=["flip a coin", "toss a coin"], fr=["pile ou face"], hi=["सिक्का उछालो"])
+    def cmd_coin(self, query, rest):
+        self.say(random.choice(["Heads!", "Tails!"]))
+```
+
+- `query` is everything the user said and `rest` is the text after the trigger phrase (for "play music Believer", `rest` is `"believer"`).
+- If two commands match, the one with the **longest** matching phrase wins, so specific phrases beat generic ones.
+- For translated replies, add your text to `STRINGS` in [`Jarvis/jarvis_strings.py`](Jarvis/jarvis_strings.py) and use `self.say(self.t("my_key"))`. Add a `help_coin` entry there too and your command shows up when someone says "help".
+- `self.ask("some_key")` asks a question and returns the answer, and `self.confirm("some_key")` asks a yes/no question.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full checklist.
+
 ## 📌Troubleshooting
 
 | Problem | Fix |
@@ -100,9 +251,13 @@ Other highlights:
 | `Could not find PyAudio` / `No module named 'pyaudio'` | Run `pip install PyAudio`. On macOS/Linux, install PortAudio first (step 3). As a fallback, run with `--text`. |
 | `error: Microsoft Visual C++ 14.0 is required` while installing PyAudio | Upgrade pip (`python -m pip install --upgrade pip`) so it can use the prebuilt wheel, or install the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/). |
 | `No module named 'distutils'`, `'aifc'` or `'audioop'` (Python 3.12+) | You're using an old copy of the requirements. Pull the latest version and reinstall with `pip install -r requirements.txt`. |
+| Jarvis only speaks the first sentence, then goes silent | You have pyttsx3 2.99, which has this bug on Windows. Run `pip install -r requirements.txt` again to get a working version. |
 | Jarvis never hears you | Check your default microphone in your OS sound settings, and speak after "Listening..." appears. |
-| `The speech recognition service is unavailable` | Speech recognition needs an internet connection. |
-| Jarvis speaks with the wrong voice/language | Install an English or French text-to-speech voice in your OS settings. On Linux, install `espeak-ng`. |
+| `The speech recognition service is unavailable` | Speech recognition needs an internet connection, or run with `--offline`. |
+| Jarvis speaks with the wrong voice/language | Install an English, French or Hindi text-to-speech voice in your OS settings. On Linux, install `espeak-ng`. |
+| "Hey Jarvis" isn't detected | Install the extra with `pip install openwakeword`, speak clearly, and make sure no other app is using the microphone. |
+| Volume commands don't work on Linux | Install `pulseaudio-utils` (it provides `pactl`, which also works with PipeWire). |
+| `Sorry, I couldn't reach the AI model` | Check that Ollama is running (`ollama serve`) or that your API key and `base_url` are correct. |
 
 ## 📌Running the tests
 
@@ -112,13 +267,23 @@ pytest
 ruff check .
 ```
 
-## 📌Project Presentation
+## 📌Roadmap
 
-The original project presentation (PowerPoint) is available as a download on the [Releases page](https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/releases/latest/download/Jarvis-Project-Presentation.pptx).
+Done recently: graphical window, wake word, offline speech recognition, AI answers, Hindi, weather, timers and reminders, settings file.
+
+Ideas for what's next (contributions welcome!):
+
+- [ ] Read out calendar events and unread email
+- [ ] Control music playback (pause, next song)
+- [ ] Send WhatsApp or Telegram messages
+- [ ] More languages (Spanish, German, ...)
+- [ ] Face recognition to greet different users
+- [ ] Packaged installers for Windows and macOS
 
 ## 📌Contributing
 
-Pull requests are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. For major changes, open an issue to discuss what you'd like to change.
+Pull requests are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. For major changes, open an issue to discuss what you'd like to change. Want to learn the skills to extend Jarvis? See [RESOURCES.md](RESOURCES.md).
+
 ## 📌Author
 
 👤 **Kishan Kumar Rai**
@@ -134,30 +299,3 @@ Please ⭐️ this repository if this project helped you!
 ## 📌License
 
 This project is [MIT](https://choosealicense.com/licenses/mit/) licensed.
-
-## 📌Learning Resources to Extend This Project
-
-To build this project further and enhance its capabilities, a strong understanding of the following areas is recommended:
-
-### 🐍 Python Fundamentals
-Python is the core language behind this project. A solid grasp of syntax, control flow, functions, and error handling will help you modify and extend the assistant’s functionality.  
-👉 [Python Programming Course](https://www.mygreatlearning.com/academy/premium/master-python-programming)
-
-### 🎙️ Voice Processing & NLP
-Voice commands are processed using speech and text-based techniques. Understanding Natural Language Processing (NLP) concepts such as tokenization and text analysis can help improve voice interaction.  
-👉 [Introduction to NLP](https://www.mygreatlearning.com/academy/learn-for-free/courses/introduction-to-natural-language-processing)
-
-### 🤖 Intelligence & Generative AI
-Currently, the assistant follows predefined logic. By integrating Generative AI concepts, it can be enhanced into a conversational assistant capable of generating intelligent responses and performing web-based tasks.  
-👉 [Introduction to Generative AI](https://www.mygreatlearning.com/academy/premium/master-generative-ai)
-
-### 👁️ Computer Vision
-To make the assistant more advanced, computer vision can be introduced for features like face detection and gesture control. Learning image and video processing fundamentals is a good starting point.  
-👉 [Computer Vision Essentials](https://www.mygreatlearning.com/academy/learn-for-free/courses/computer-vision-essentials)
-
-### 📄 Related Reading
-For a conceptual overview of building voice assistants in Python, you can refer to this article: [CLICK HERE](https://www.mygreatlearning.com/blog/jarvis-desktop-assistant-python-project/)
-
----
-
-> *Some learning resources mentioned above are shared as part of an educational collaboration.*
