@@ -44,4 +44,9 @@ body:
       options:
         - Voice mode (python Jarvis/jarvis.py)
         - Text mode (python Jarvis/jarvis.py --text)
+        - Window (--gui)
+        - Wake word (--wake-word)
+        - Offline speech recognition (--offline)
+        - AI answers (--ai)
         - French (--lang fr)
+        - Hindi (--lang hi)

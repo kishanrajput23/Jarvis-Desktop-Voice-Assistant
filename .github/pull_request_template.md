@@ -10,6 +10,6 @@
 
 - [ ] `ruff check .` passes
 - [ ] `pytest` passes
-- [ ] New spoken text is added to `STRINGS` in both English and French
+- [ ] New spoken text is added to `STRINGS` in `Jarvis/jarvis_strings.py` in English, French and Hindi
 - [ ] README updated if I added or changed a command
 - [ ] No personal files, API keys or virtual environment folders are committed
