@@ -1,6 +1,54 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jarvis-desktop-voice-assistant"
+version = "3.0.0"
+description = "A simple, beginner-friendly desktop voice assistant in English, French and Hindi."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Kishan Kumar Rai" }]
+requires-python = ">=3.10"
+keywords = ["voice assistant", "jarvis", "speech recognition", "text to speech"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+# Keep in sync with requirements.txt
+dependencies = [
+    "pyttsx3>=2.90,<2.99",
+    "requests>=2.26",
+    "PyAutoGUI~=0.9.54",
+    "Pillow>=9.2",
+    "SpeechRecognition>=3.10.4,<4",
+    "PyAudio~=0.2.14",
+    "pyjokes==0.6.0",
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+wakeword = ["openwakeword>=0.6", "numpy"]
+offline = ["vosk>=0.3.45"]
+all = ["openwakeword>=0.6", "numpy", "vosk>=0.3.45"]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+jarvis = "jarvis:main"
+
+[project.urls]
+Homepage = "https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant"
+Issues = "https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/issues"
+
+[tool.setuptools]
+package-dir = { "" = "Jarvis" }
+py-modules = ["jarvis", "jarvis_strings", "jarvis_gui"]
+
 [tool.ruff]
 line-length = 120
-target-version = "py38"
+target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B", "UP"]

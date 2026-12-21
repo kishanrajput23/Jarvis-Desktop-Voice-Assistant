@@ -7,7 +7,10 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .env
+build/
+dist/
+*.egg-info/
 
-# Created by Jarvis at runtime
+# Created by older versions of Jarvis at runtime (now stored in ~/.jarvis)
 Jarvis/assistant_name.txt
 Jarvis/notes.txt
