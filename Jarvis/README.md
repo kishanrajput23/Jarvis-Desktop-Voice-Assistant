@@ -1,6 +1,6 @@
 # 📌Introduction
 
-<img src="https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/blob/main/Images/Cover_pic.jpg" alt="">
+<img src="../Images/Cover_pic.jpg" alt="">
 
 - A virtual assistant, also called an AI assistant or digital assistant, is an application that understands natural language voice commands and completes tasks for the user. The whole idea is to make life easier by automating things with just your voice. When the project starts, it greets the user based on the time of day. After that it listens to your voice commands and carries them out.
 
@@ -20,9 +20,9 @@
 - Library for performing speech recognition, with support for several engines and APIs, online and offline.
 - Used for taking input from microphone as a source to perform tasks.
 
-### 🔸Wikipedia
-- Wikipedia is a Python library that makes it easy to access and parse data from Wikipedia.
-- It helps the user to get results for a particular query or search.
+### 🔸Requests
+- A simple library for talking to web APIs.
+- Used to fetch Wikipedia summaries, the weather from Open-Meteo and answers from AI models.
 
 ### 🔸Web Browser
 - The web browser module provides a high-level interface to allow displaying Web-based documents to users
@@ -38,51 +38,98 @@
 
 ### 🔸PyAutoGui
 - Pyautogui is a library that allows you to control the mouse and keyboard to do various things.
-- In this project we use this library for taking screenshots of the screen.
+- In this project we use this library for taking screenshots of the screen and for the volume keys on Windows.
+
+### 🔸Psutil
+- A library for reading information about the computer: CPU, memory, battery and more.
+- Used when you ask Jarvis about the battery or the system status.
 
 ### 🔸Pyjokes
 - A library of one-line programming jokes.
 - Used when you ask Jarvis to tell you a joke.
 
+### 🔸Tkinter
+- Python's built-in library for making windows with buttons and text boxes.
+- Used for the graphical window you get with `--gui`.
+
+### 🔸openWakeWord and Vosk (optional)
+- openWakeWord listens for "Hey Jarvis" entirely on your computer.
+- Vosk turns speech into text without an internet connection.
+
 # 📌Features 
+
+All screenshots below are from the Jarvis window (`python Jarvis/jarvis.py --gui`). Everything shown also works by voice and in the terminal.
 
 ### 👉 1. Greet the user
 
-<img src="https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/blob/main/Images/Picture1.png" alt="">
+Jarvis greets you by name, based on the time of day.
+
+<img src="../Images/greet.png" alt="Jarvis greeting the user" width="420">
 
 ### 👉 2. Tell current time & date
 
-<img src="https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/blob/main/Images/Picture2.png" alt="">
+<img src="../Images/time-date.png" alt="Jarvis telling the time and date" width="420">
 
 ### 👉 3. Search something on Wikipedia
 
-<img src="https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/blob/main/Images/Picture3.png" alt="">
+<img src="../Images/wikipedia.png" alt="Jarvis reading a Wikipedia summary about Alan Turing" width="420">
 
-### 👉 4. Open any Website
+### 👉 4. Tell the weather
 
-<img src="https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/blob/main/Images/Picture4.png" width="480"/> <img src="https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/blob/main/Images/Picture5.png" width="480"/>
+<img src="../Images/weather.png" alt="Jarvis telling the weather in London" width="420">
 
-### 👉 5. Play Music
+### 👉 5. Open any website or app
 
-<img src="https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/blob/main/Images/Picture6.png" alt="">
+<img src="../Images/open.png" alt="Jarvis opening YouTube, github.com and the Calculator" width="420">
 
-### 👉 6. Search anything on Google
+### 👉 6. Play Music
 
-<img src="https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/blob/main/Images/Picture7.png" width="480"/> <img src="https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/blob/main/Images/Picture8.png" width="480"/> 
+Plays a random song from your Music folder, or one whose name matches what you said.
 
-### 👉 7. Remember important notes ("remember that..." / "do you remember?")
+<img src="../Images/music.png" alt="Jarvis playing a song" width="420">
 
-<img src="https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/blob/main/Images/Picture9.png" alt="">
+### 👉 7. Search anything on Google
 
-### 👉 8. Take screenshots (saved with a timestamped filename in your Pictures folder)
+<img src="../Images/google-search.png" alt="Jarvis searching Google" width="420">
 
-<img src="https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/blob/main/Images/Picture10.png" alt="">
+### 👉 8. Remember important notes ("remember that..." / "read my notes" / "forget everything")
 
-### 👉 9. Finally make Assistant offline
+<img src="../Images/notes.png" alt="Jarvis remembering two notes and reading them back" width="420">
 
-<img src="https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/blob/main/Images/Picture11.png" alt="">
+### 👉 9. Timers, reminders and alarms
 
-> Jarvis can also tell jokes, change its name, shut down or restart your computer (after asking for confirmation), and speak French. Say "help" to hear the full list.
+Jarvis speaks up when they're due. Say "cancel all timers" to cancel them.
+
+<img src="../Images/timers.png" alt="Jarvis setting a timer, a reminder and an alarm" width="420">
+
+### 👉 10. Maths and system information
+
+<img src="../Images/maths-system.png" alt="Jarvis doing maths and reporting battery, CPU and memory" width="420">
+
+### 👉 11. Take screenshots (saved with a timestamped filename in your Pictures folder)
+
+<img src="../Images/screenshot.png" alt="Jarvis taking a screenshot" width="420">
+
+### 👉 12. Speak your language
+
+Jarvis understands and speaks English, French (`--lang fr`) and Hindi (`--lang hi`).
+
+<img src="../Images/hindi.png" alt="Jarvis answering weather, time and maths questions in Hindi" width="420">
+
+### 👉 13. Finally make Assistant offline
+
+<img src="../Images/offline.png" alt="Jarvis going offline" width="420">
+
+### 👉 14. And much more
+
+- **Volume:** "Volume up", "Volume down", "Mute"
+- **Personal touch:** "Call me Tony", "Change your name"
+- **AI answers:** with `--ai`, anything else is answered by an AI model
+- **Hands-free:** with `--wake-word`, Jarvis waits for "Hey Jarvis"
+- **No internet needed for speech:** with `--offline`, speech is recognised on your computer
+- **Jokes, shutdown and restart** (after asking for confirmation)
+
+Say "help" to hear the full list.
 
 # 📌WHY TO USE JARVIS?
 
@@ -90,7 +137,7 @@
 
 2. It is easy to install and use.
 
-3. It accepts input through voice, or through the keyboard with `--text` mode.
+3. It accepts input through voice, through the keyboard with `--text` mode, or through its window with `--gui`.
 
 4. It is small and easy to extend, which makes it a great first Python project.
 
@@ -98,14 +145,14 @@
 
 |  **S.No.**  |  **Advantages**  | **Disadvantages**  |
 |:-----------:|:----------------:|:------------------:|
-|  **1.**  |  Free and open source |  Needs an internet connection for speech recognition  |
-|  **2.**  |  Easy to use |  Understands a fixed set of commands  |
-|  **3.**  |  Easy to add custom commands  |  Supports only English and French  |
+|  **1.**  |  Free and open source |  Google speech recognition needs the internet (use `--offline` to avoid it)  |
+|  **2.**  |  Easy to use |  Understands a fixed set of commands (unless AI answers are turned on)  |
+|  **3.**  |  Easy to add custom commands  |  Supports three languages: English, French and Hindi  |
 |  **4.**  |  Helpful for people with disabilities  |  Struggles in noisy environments  |
 |  **5.**  |  Works on Windows, macOS and Linux  |  Designed for one user at a time  |
 
 # 📌Conclusion
 
-- Through this voice assistant, we have automated various everyday tasks such as searching the web, opening websites, playing music, taking notes and taking screenshots, each with a single voice command.
+- Through this voice assistant, we have automated various everyday tasks such as searching the web, checking the weather, setting reminders, opening websites and apps, playing music, taking notes and taking screenshots, each with a single voice command.
 
-- Ideas for the future include a wake word ("Hey Jarvis"), offline speech recognition, smarter conversations using AI language models, and a simple graphical interface. Contributions are welcome!
+- The wake word, offline speech recognition, AI answers and the graphical window that were once ideas for the future are now built in. See the [Roadmap](../README.md#roadmap) for what's next. Contributions are welcome!
