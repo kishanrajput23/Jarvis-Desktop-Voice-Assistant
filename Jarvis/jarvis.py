@@ -207,8 +207,10 @@ def parse_clock(text: str, lang: str, now: datetime.datetime | None = None) -> d
     hour, minute = int(match.group(1)), int(match.group(2) or 0)
     if hour > 23 or minute > 59:
         return None
-    is_pm = any(find_phrase(word, text) for word in PM_WORDS[lang])
-    is_am = any(find_phrase(word, text) for word in AM_WORDS[lang])
+    # Give a suffix like "am" in "12:30am" the same word boundary as in "12:30 am".
+    marker_text = f"{text[:match.end()]} {text[match.end():]}"
+    is_pm = any(find_phrase(word, marker_text) for word in PM_WORDS[lang])
+    is_am = any(find_phrase(word, marker_text) for word in AM_WORDS[lang])
     if is_pm and hour < 12:
         hour += 12
     elif is_am and hour == 12:

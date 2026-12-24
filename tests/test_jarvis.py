@@ -71,6 +71,10 @@ NOW = datetime.datetime(2026, 1, 1, 9, 0)
 
 @pytest.mark.parametrize("text, lang, expected", [
     ("set an alarm for 7:30 am", "en", datetime.datetime(2026, 1, 2, 7, 30)),  # "alarm" must not count as "am"
+    ("set an alarm for 12:30am", "en", datetime.datetime(2026, 1, 2, 0, 30)),
+    ("set an alarm for 10:15pm", "en", datetime.datetime(2026, 1, 1, 22, 15)),
+    ("wake me up at 10p.m.", "en", datetime.datetime(2026, 1, 1, 22, 0)),
+    ("set an alarm for 10:15pmish", "en", datetime.datetime(2026, 1, 1, 10, 15)),
     ("set an alarm for 7:30", "en", datetime.datetime(2026, 1, 1, 19, 30)),
     ("wake me up at 10", "en", datetime.datetime(2026, 1, 1, 10, 0)),
     ("réveille-moi à 6h15", "fr", datetime.datetime(2026, 1, 2, 6, 15)),
