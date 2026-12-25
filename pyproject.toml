@@ -34,7 +34,7 @@ dependencies = [
 wakeword = ["openwakeword>=0.6", "numpy"]
 offline = ["vosk>=0.3.45"]
 all = ["openwakeword>=0.6", "numpy", "vosk>=0.3.45"]
-dev = ["pytest", "pytest-cov", "ruff", "pre-commit>=3,<4"]
+dev = ["pytest", "pytest-cov", "ruff", "pre-commit>=3,<5"]
 
 [project.scripts]
 jarvis = "jarvis:main"
