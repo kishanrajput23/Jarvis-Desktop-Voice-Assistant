@@ -19,7 +19,7 @@ classifiers = [
 ]
 # Keep in sync with requirements.txt
 dependencies = [
-    "pyttsx3>=2.90,<2.99",
+    "pyttsx3>=2.90,<2.100",
     "requests>=2.26",
     "PyAutoGUI~=0.9.54",
     "pyperclip>=1.8,<2",

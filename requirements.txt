@@ -1,5 +1,5 @@
 # 2.99 only speaks the first sentence on Windows
-pyttsx3>=2.90,<2.99
+pyttsx3>=2.90,<2.100
 requests>=2.26
 PyAutoGUI~=0.9.54
 pyperclip>=1.8,<2
