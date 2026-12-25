@@ -22,6 +22,7 @@ dependencies = [
     "pyttsx3>=2.90,<2.99",
     "requests>=2.26",
     "PyAutoGUI~=0.9.54",
+    "pyperclip>=1.8,<2",
     "Pillow>=9.2",
     "SpeechRecognition>=3.10.4,<4",
     "PyAudio~=0.2.14",
@@ -33,7 +34,7 @@ dependencies = [
 wakeword = ["openwakeword>=0.6", "numpy"]
 offline = ["vosk>=0.3.45"]
 all = ["openwakeword>=0.6", "numpy", "vosk>=0.3.45"]
-dev = ["pytest", "ruff"]
+dev = ["pytest", "pytest-cov", "ruff", "pre-commit>=3,<4"]
 
 [project.scripts]
 jarvis = "jarvis:main"
