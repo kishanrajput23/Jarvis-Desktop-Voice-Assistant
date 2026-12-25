@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jarvis-desktop-voice-assistant"
-version = "3.0.0"
+version = "3.1.0"
 description = "A simple, beginner-friendly desktop voice assistant in English, French and Hindi."
 readme = "README.md"
 license = "MIT"
