@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v5
@@ -24,14 +24,20 @@ jobs:
       - name: Install system dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y portaudio19-dev espeak-ng
+      - name: Install PortAudio on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew list --versions portaudio || brew install portaudio
+          echo "CPPFLAGS=-I$(brew --prefix portaudio)/include" >> "$GITHUB_ENV"
+          echo "LDFLAGS=-L$(brew --prefix portaudio)/lib" >> "$GITHUB_ENV"
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest ruff
+          pip install -r requirements.txt pytest pytest-cov ruff
       - name: Lint
         run: ruff check .
       - name: Test
-        run: pytest
+        run: pytest --cov=jarvis --cov=jarvis_gui --cov-report=term-missing
       - name: Check the package installs and starts
         run: |
           pip install .

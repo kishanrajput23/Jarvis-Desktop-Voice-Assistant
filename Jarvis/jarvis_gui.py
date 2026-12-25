@@ -20,10 +20,11 @@ STATE_LABELS = {"idle": "Ready", "listening": "Listening...", "thinking": "Think
 
 
 class JarvisWindow:
-    def __init__(self, lang=None, text_mode=False, offline=False, ai=None):
-        self.options = {"lang": lang, "text_mode": text_mode, "offline": offline, "ai": ai}
+    def __init__(self, lang=None, text_mode=False, offline=False, ai=None, wake_word=False):
+        self.options = {"lang": lang, "text_mode": text_mode, "offline": offline, "ai": ai, "wake_word": wake_word}
         self.events: queue.Queue = queue.Queue()
         self.commands: queue.Queue = queue.Queue()
+        self.microphone_available = not text_mode
         self.state = "thinking"
         self.tick = 0
 
@@ -43,6 +44,7 @@ class JarvisWindow:
         self.root.minsize(size(420), size(520))
         self.root.configure(bg=BACKGROUND)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
+        self.root.bind("<Control-space>", self.push_to_talk)
 
         self.canvas = tk.Canvas(self.root, width=size(220), height=size(220), bg=BACKGROUND, highlightthickness=0)
         self.canvas.pack(pady=(size(18), 0))
@@ -65,8 +67,8 @@ class JarvisWindow:
         self.entry.focus_set()
         button = {"bg": "#1f8ef1", "fg": "white", "activebackground": "#3aa0ff", "relief": tk.FLAT,
                   "font": ("Segoe UI", 11, "bold"), "cursor": "hand2", "padx": size(12)}
-        tk.Button(bar, text="Send", command=self.send_text, **button).pack(side=tk.LEFT, padx=(size(8), 0),
-                                                                           ipady=size(4))
+        self.send_button = tk.Button(bar, text="Send", command=self.send_text, **button)
+        self.send_button.pack(side=tk.LEFT, padx=(size(8), 0), ipady=size(4))
         self.mic_button = tk.Button(bar, text="🎤 Speak", command=self.push_to_talk, **button)
         if not text_mode:
             self.mic_button.pack(side=tk.LEFT, padx=(size(8), 0), ipady=size(4))
@@ -90,19 +92,23 @@ class JarvisWindow:
             self.events.put((kind, text))
 
         try:
-            assistant = jarvis.Jarvis(input_queue=self.commands, on_event=on_event, **self.options)
-        except (AttributeError, OSError) as exc:
-            self.events.put(("no_mic", f"No microphone available ({exc}), so you can type your commands instead."))
-            assistant = jarvis.Jarvis(input_queue=self.commands, on_event=on_event, **{**self.options,
-                                                                                       "text_mode": True})
-        except RuntimeError as exc:
-            self.events.put(("system", str(exc)))
+            try:
+                assistant = jarvis.Jarvis(input_queue=self.commands, on_event=on_event, **self.options)
+            except (AttributeError, OSError) as exc:
+                self.events.put(("no_mic", f"No microphone available ({exc}), so you can type your commands instead."))
+                assistant = jarvis.Jarvis(input_queue=self.commands, on_event=on_event, **{**self.options,
+                                                                                           "text_mode": True})
+        except (AttributeError, OSError, RuntimeError, ValueError) as exc:
+            self.events.put(("startup_failed", str(exc)))
             return
         self.events.put(("ready", assistant.name))
         try:
             assistant.wish_me()
             assistant.run()
         except EOFError:
+            return
+        except (AttributeError, OSError, RuntimeError) as exc:
+            self.events.put(("startup_failed", f"Assistant stopped: {exc}"))
             return
         self.events.put(("quit", ""))
 
@@ -114,8 +120,10 @@ class JarvisWindow:
             self.entry.delete(0, tk.END)
             self.commands.put(text)
 
-    def push_to_talk(self):
-        self.commands.put(jarvis.MIC)
+    def push_to_talk(self, _event=None):
+        if self.microphone_available:
+            self.commands.put(jarvis.MIC)
+        return "break"
 
     def close(self):
         self.commands.put(None)
@@ -138,7 +146,15 @@ class JarvisWindow:
             elif kind == "ready":
                 self.root.title(text)
             elif kind == "no_mic":
+                self.microphone_available = False
                 self.mic_button.pack_forget()
+                self.add_message("system", text)
+            elif kind == "startup_failed":
+                self.state = "idle"
+                self.microphone_available = False
+                self.entry.configure(state=tk.DISABLED)
+                self.send_button.configure(state=tk.DISABLED)
+                self.mic_button.configure(state=tk.DISABLED)
                 self.add_message("system", text)
             elif kind == "quit":
                 self.root.after(800, self.root.destroy)
@@ -164,6 +180,6 @@ class JarvisWindow:
         self.canvas.create_oval(center - core, center - core, center + core, center + core, fill=color, outline="")
 
 
-def run_gui(lang=None, text_mode=False, offline=False, ai=None) -> int:
-    JarvisWindow(lang=lang, text_mode=text_mode, offline=offline, ai=ai).root.mainloop()
+def run_gui(lang=None, text_mode=False, offline=False, ai=None, wake_word=False) -> int:
+    JarvisWindow(lang=lang, text_mode=text_mode, offline=offline, ai=ai, wake_word=wake_word).root.mainloop()
     return 0

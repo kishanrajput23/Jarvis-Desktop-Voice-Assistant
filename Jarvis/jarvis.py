@@ -11,6 +11,7 @@ import argparse
 import ast
 import datetime
 import json
+import logging
 import math
 import operator
 import os
@@ -20,16 +21,22 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+import uuid
 import webbrowser
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from decimal import Decimal, localcontext
+from difflib import SequenceMatcher
 from pathlib import Path
 from collections.abc import Callable
 from urllib.parse import quote, quote_plus
 
 import psutil
 import pyjokes
+import pyperclip
 import pyttsx3
 import requests
 import speech_recognition as sr
@@ -54,12 +61,29 @@ from jarvis_strings import (
 
 LEGACY_DIR = Path(__file__).resolve().parent
 DEFAULT_NAME = "Jarvis"
+LOGGER = logging.getLogger("jarvis")
+LOGGER.addHandler(logging.NullHandler())
+LOGGER.setLevel(logging.WARNING)
+LOGGER.propagate = False
 HTTP_HEADERS = {"User-Agent": "JarvisDesktopAssistant/2.0 (https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant)"}
+NEWS_FEED = "https://feeds.bbci.co.uk/news/rss.xml"
+MAX_LOOKUP_BYTES = 512 * 1024
 AUDIO_EXTENSIONS = {".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".wma"}
 # Languages where the verb usually comes last ("मौसम बताओ"), so the topic can be before the trigger phrase.
 VERB_FINAL_LANGS = {"hi"}
 # Letters that count as part of a word when matching phrases (\w misses Devanagari vowel signs).
 WORD_CHAR = r"[\w\u0900-\u097F]"
+
+
+def configure_debug() -> None:
+    LOGGER.setLevel(logging.DEBUG)
+    LOGGER.propagate = False
+    if not any(handler.name == "jarvis-debug" for handler in LOGGER.handlers):
+        handler = logging.StreamHandler(sys.stderr)
+        handler.name = "jarvis-debug"
+        handler.setFormatter(logging.Formatter("[debug] %(message)s"))
+        LOGGER.addHandler(handler)
+
 
 DEFAULT_CONFIG = {
     "assistant_name": DEFAULT_NAME,
@@ -70,6 +94,7 @@ DEFAULT_CONFIG = {
     "music_folder": "",
     "websites": {},
     "apps": {},
+    "paths": {},
     "ai": {"enabled": False, "base_url": "http://localhost:11434/v1", "model": "llama3.2"},
 }
 
@@ -147,6 +172,41 @@ def find_command(query: str, lang: str) -> tuple:
     return cmd.name, after
 
 
+def suggest_command(query: str, lang: str) -> tuple[str, str] | None:
+    """Suggest an unambiguous near-match without executing it."""
+    if len(query) > 500:
+        return None
+    tokens = list(re.finditer(r"\S+", query))
+    best = None
+    ambiguous = False
+    for cmd in COMMANDS:
+        if cmd.name in {"shutdown", "restart", "exit", "clear_notes", "lock_screen",
+                        "clipboard_read", "clipboard_clear", "clipboard_copy", "open_saved_path"}:
+            continue
+        for phrase in cmd.phrases.get(lang, []):
+            if len(phrase) < 7:
+                continue
+            count = len(phrase.split())
+            for start in range(len(tokens)):
+                for size in range(max(1, count - 1), count + 2):
+                    if start + size > len(tokens):
+                        continue
+                    begin, end = tokens[start].start(), tokens[start + size - 1].end()
+                    candidate = query[begin:end]
+                    score = SequenceMatcher(None, candidate, phrase, autojunk=False).ratio()
+                    if score < 0.85:
+                        continue
+                    if best is None or score > best[0]:
+                        best = (score, cmd.name, phrase, begin, end)
+                        ambiguous = False
+                    elif score == best[0] and cmd.name != best[1]:
+                        ambiguous = True
+    if best is None or ambiguous:
+        return None
+    _, _, phrase, begin, end = best
+    return phrase, query[:begin] + phrase + query[end:]
+
+
 def strip_fillers(text: str, lang: str, fillers: set | None = None) -> str:
     """Remove filler words from both ends of a spoken topic."""
     words = text.split()
@@ -171,6 +231,99 @@ def normalize_url(spoken: str) -> str | None:
 # Small helpers: durations, alarm times, maths
 # ---------------------------------------------------------------------------------------------------------------
 
+_EN_UNITS = {
+    "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+    "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13,
+    "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
+}
+_EN_TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
+            "seventy": 70, "eighty": 80, "ninety": 90}
+_EN_ONES_PATTERN = "|".join(sorted(_EN_UNITS, key=len, reverse=True))
+_EN_SINGLE_PATTERN = "|".join(list(_EN_UNITS)[1:10])
+_EN_TENS_PATTERN = "|".join(_EN_TENS)
+_EN_BELOW_HUNDRED = rf"(?:{_EN_TENS_PATTERN})(?:[ -](?:{_EN_SINGLE_PATTERN}))?|(?:{_EN_ONES_PATTERN})"
+_EN_NUMBER = (
+    rf"(?:(?:{_EN_SINGLE_PATTERN})[ -]hundred(?:[ -](?:and[ -])?(?:{_EN_BELOW_HUNDRED}))?|{_EN_BELOW_HUNDRED})"
+)
+
+
+def _english_number(text: str) -> int:
+    words = text.replace("-", " ").split()
+    value = 0
+    for word in words:
+        if word == "hundred":
+            value *= 100
+        elif word != "and":
+            value += _EN_UNITS[word] if word in _EN_UNITS else _EN_TENS[word]
+    return value
+
+
+def _replace_english_numbers(text: str) -> str:
+    return re.sub(
+        rf"(?<!{WORD_CHAR}){_EN_NUMBER}(?!{WORD_CHAR})",
+        lambda match: str(_english_number(match.group())),
+        text,
+    )
+
+
+_CONVERSION_UNITS = {
+    "mm": ("length", 0.001), "millimeter": ("length", 0.001), "millimeters": ("length", 0.001),
+    "cm": ("length", 0.01), "centimeter": ("length", 0.01), "centimeters": ("length", 0.01),
+    "m": ("length", 1), "meter": ("length", 1), "meters": ("length", 1),
+    "metre": ("length", 1), "metres": ("length", 1),
+    "km": ("length", 1000), "kilometer": ("length", 1000), "kilometers": ("length", 1000),
+    "kilometre": ("length", 1000), "kilometres": ("length", 1000),
+    "inch": ("length", 0.0254), "inches": ("length", 0.0254),
+    "foot": ("length", 0.3048), "feet": ("length", 0.3048),
+    "yard": ("length", 0.9144), "yards": ("length", 0.9144),
+    "mile": ("length", 1609.344), "miles": ("length", 1609.344),
+    "g": ("mass", 0.001), "gram": ("mass", 0.001), "grams": ("mass", 0.001),
+    "kg": ("mass", 1), "kilogram": ("mass", 1), "kilograms": ("mass", 1),
+    "oz": ("mass", 0.028349523125), "ounce": ("mass", 0.028349523125), "ounces": ("mass", 0.028349523125),
+    "lb": ("mass", 0.45359237), "lbs": ("mass", 0.45359237),
+    "pound": ("mass", 0.45359237), "pounds": ("mass", 0.45359237),
+    "celsius": ("temperature", 1), "fahrenheit": ("temperature", 1), "kelvin": ("temperature", 1),
+}
+
+
+def convert_units(text: str) -> tuple[str, str, str, str] | None:
+    """Convert a number between supported English length, mass or temperature units."""
+    text = _replace_english_numbers(text.lower()).strip()
+    text = re.sub(r"^minus\s+", "-", text)
+    match = re.fullmatch(r"(-?(?:\d+(?:\.\d+)?|\.\d+))\s+([a-z]+)\s+(?:to|into)\s+([a-z]+)(?:\s+please)?",
+                         text)
+    if not match:
+        return None
+    amount, source, target = match.groups()
+    from_unit, to_unit = _CONVERSION_UNITS.get(source), _CONVERSION_UNITS.get(target)
+    if not from_unit or not to_unit or from_unit[0] != to_unit[0]:
+        return None
+    value = float(amount)
+    if from_unit[0] == "temperature":
+        celsius = (value - 32) * 5 / 9 if source == "fahrenheit" else value - 273.15 if source == "kelvin" else value
+        result = celsius * 9 / 5 + 32 if target == "fahrenheit" else celsius + 273.15 if target == "kelvin" else celsius
+    else:
+        result = value * from_unit[1] / to_unit[1]
+    if not math.isfinite(value) or not math.isfinite(result):
+        return None
+    formatted = format(result if result else 0, ".8g")
+    if "." in formatted and "e" not in formatted:
+        formatted = formatted.rstrip("0").rstrip(".")
+    return amount, source, formatted, target
+
+
+def parse_currency(text: str) -> tuple[str, str, str] | None:
+    text = _replace_english_numbers(text.lower()).strip()
+    match = re.fullmatch(r"(\d{1,13}(?:\.\d{1,6})?)\s+([a-z]{3})\s+(?:to|into)\s+([a-z]{3})(?:\s+please)?",
+                         text)
+    if not match:
+        return None
+    amount, source, target = match.groups()
+    if Decimal(amount) > Decimal("1000000000000") or source == target:
+        return None
+    return amount, source.upper(), target.upper()
+
+
 def parse_duration(text: str, lang: str) -> tuple:
     """Find a spoken duration like '1 hour and 30 minutes'. Returns (seconds, text without the duration)."""
     seconds = 0.0
@@ -179,10 +332,14 @@ def parse_duration(text: str, lang: str) -> tuple:
         seconds += 1800
         text = text.replace(half, " ")
     numbers = "|".join(re.escape(w) for w in sorted(NUMBER_WORDS[lang], key=len, reverse=True))
+    if lang == "en":
+        numbers = rf"{_EN_NUMBER}|{numbers}"
     units = "|".join(re.escape(u) for u in sorted(DURATION_UNITS[lang], key=len, reverse=True))
     pattern = re.compile(rf"(?<!{WORD_CHAR})(\d+(?:[.,]\d+)?|{numbers})\s*({units})(?!{WORD_CHAR})")
     for amount, unit in pattern.findall(text):
         value = NUMBER_WORDS[lang].get(amount)
+        if value is None and lang == "en" and not amount[0].isdigit():
+            value = _english_number(amount)
         seconds += (value if value is not None else float(amount.replace(",", "."))) * DURATION_UNITS[lang][unit]
     rest = re.sub(r"\s+", " ", pattern.sub(" ", text)).strip()
     return int(seconds), rest
@@ -201,6 +358,17 @@ def format_duration(seconds: int, strings: dict) -> str:
 def parse_clock(text: str, lang: str, now: datetime.datetime | None = None) -> datetime.datetime | None:
     """Turn '7:30 am', '19h45' or 'सुबह 7 बजे' into the next datetime that time happens."""
     now = now or datetime.datetime.now()
+    if lang == "en":
+        hours = "|".join(list(_EN_UNITS)[1:13])
+        minutes = _EN_BELOW_HUNDRED
+        spoken = re.search(
+            rf"(?<!{WORD_CHAR})(?P<hour>{hours})(?:[ -](?P<minute>{minutes}))?(?!{WORD_CHAR})",
+            text,
+        )
+        if spoken:
+            hour = _EN_UNITS[spoken.group("hour")]
+            minute = _english_number(spoken.group("minute")) if spoken.group("minute") else 0
+            text = text[:spoken.start()] + f"{hour}:{minute:02d}" + text[spoken.end():]
     match = re.search(r"(?<!\d)(\d{1,2})(?:\s*[:.h]\s*(\d{2}))?(?!\d)", text)
     if not match:
         return None
@@ -247,6 +415,8 @@ def _eval_node(node):
 def calculate(text: str, lang: str) -> tuple | None:
     """Safely work out a spoken sum like 'what is 25 times 4'. Returns (expression, result) or None."""
     text = text.lower().replace(",", "")
+    if lang == "en":
+        text = _replace_english_numbers(text)
     for words, symbol in MATH_WORDS[lang]:
         text = re.sub(rf"(?<!{WORD_CHAR}){re.escape(words)}(?!{WORD_CHAR})", f" {symbol} ", text)
     text = re.sub(r"(?<=\d)\s*[x×]\s*(?=\d)", " * ", text).replace("÷", "/").replace("^", "**")
@@ -317,6 +487,85 @@ def wikipedia_summary(topic: str, lang: str, sentences: int = 2) -> tuple:
         return "ambiguous", titles[1:] or [titles[0]]
     parts = re.split(r"(?<=[.!?।])\s+", page.get("extract", "").strip())
     return "summary", " ".join(parts[:sentences])
+
+
+def fetch_lookup(url: str) -> bytes | None:
+    """Fetch a bounded response; a missing resource returns None."""
+    with requests.get(url, headers=HTTP_HEADERS, timeout=10, stream=True) as response:
+        if response.status_code == 404:
+            return None
+        response.raise_for_status()
+        data = bytearray()
+        for chunk in response.iter_content(chunk_size=16384):
+            data.extend(chunk)
+            if len(data) > MAX_LOOKUP_BYTES:
+                raise ValueError("Lookup response is too large")
+    return bytes(data)
+
+
+def currency_conversion(amount: str, source: str, target: str) -> tuple[str, str] | None:
+    data = fetch_lookup(f"https://api.frankfurter.dev/v2/rate/{source}/{target}")
+    if data is None:
+        return None
+    response = json.loads(data, parse_float=Decimal, parse_int=Decimal)
+    if not isinstance(response, dict) or response.get("base") != source or response.get("quote") != target:
+        raise ValueError("Unexpected currency response")
+    rate, date = response.get("rate"), response.get("date")
+    if not isinstance(rate, Decimal) or not rate.is_finite() or not 0 < rate <= Decimal("1000000000000"):
+        raise ValueError("Invalid exchange rate")
+    if not isinstance(date, str):
+        raise ValueError("Missing exchange rate date")
+    datetime.date.fromisoformat(date)
+    with localcontext() as context:
+        context.prec = 50
+        result = format(Decimal(amount) * rate, ".4f").rstrip("0").rstrip(".")
+    return result, date
+
+
+def dictionary_definition(word: str) -> str | None:
+    data = fetch_lookup("https://api.dictionaryapi.dev/api/v2/entries/en/" + quote(word, safe=""))
+    if data is None:
+        return None
+    entries = json.loads(data)
+    if not isinstance(entries, list):
+        raise ValueError("Invalid dictionary response")
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("meanings"), list):
+            continue
+        for meaning in entry["meanings"]:
+            if not isinstance(meaning, dict) or not isinstance(meaning.get("definitions"), list):
+                continue
+            for definition in meaning["definitions"]:
+                if isinstance(definition, dict) and isinstance(definition.get("definition"), str):
+                    text = definition["definition"].strip()
+                    if text:
+                        return text[:500]
+    raise ValueError("Dictionary response contains no definition")
+
+
+def news_headlines() -> list[str]:
+    data = fetch_lookup(NEWS_FEED)
+    if data is None:
+        raise ValueError("News feed not found")
+    text = data.decode("utf-8-sig")
+    if re.search(r"<!\s*(?:doctype|entity)\b", text, re.IGNORECASE):
+        raise ValueError("News feed contains a document type or entity")
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as exc:
+        raise ValueError("Invalid news feed") from exc
+    if root.tag != "rss" or root.find("channel") is None:
+        raise ValueError("Unexpected news feed format")
+    titles = []
+    for item in root.findall("./channel/item"):
+        title = item.find("title")
+        if title is not None:
+            headline = " ".join("".join(title.itertext()).split())
+            if headline:
+                titles.append(headline[:200])
+        if len(titles) == 3:
+            break
+    return titles
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -405,6 +654,20 @@ def power_command(action: str) -> list:
     return ["systemctl", "poweroff" if action == "shutdown" else "reboot"]
 
 
+def lock_screen() -> None:
+    if sys.platform == "win32":
+        import ctypes
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        if not user32.LockWorkStation():
+            raise ctypes.WinError(ctypes.get_last_error())
+    elif sys.platform == "darwin":
+        subprocess.run(["/System/Library/CoreServices/Menu Extras/User.menu/Contents/Resources/CGSession", "-suspend"],
+                       check=True)
+    else:
+        subprocess.run(["loginctl", "lock-session"], check=True)
+
+
 def change_volume(action: str) -> None:
     """Turn the system volume 'up', 'down' or toggle 'mute'."""
     if sys.platform == "win32":
@@ -422,6 +685,23 @@ def change_volume(action: str) -> None:
                 "down": ["set-sink-volume", "@DEFAULT_SINK@", "-10%"],
                 "mute": ["set-sink-mute", "@DEFAULT_SINK@", "toggle"]}[action]
         subprocess.run(["pactl", *args], check=True)
+
+
+def control_media(action: str) -> None:
+    """Control the system media player (Music on macOS, playerctl on Linux)."""
+    if sys.platform == "win32":
+        import pyautogui
+
+        pyautogui.press({"toggle": "playpause", "next": "nexttrack", "previous": "prevtrack"}[action])
+    elif sys.platform == "darwin":
+        command = {"toggle": "playpause", "next": "next track", "previous": "previous track"}[action]
+        script = f'if application "Music" is running then\n' \
+                 f'    tell application "Music" to {command}\n' \
+                 'else\n    error "Music is not running"\nend if'
+        subprocess.run(["osascript", "-e", script], check=True)
+    else:
+        command = {"toggle": "play-pause", "next": "next", "previous": "previous"}[action]
+        subprocess.run(["playerctl", command], check=True)
 
 
 def init_engine(lang: str, rate: int = 170):
@@ -497,32 +777,95 @@ class OfflineRecognizer:
 
 
 class Scheduler:
-    """Runs timers, reminders and alarms in the background and hands their messages back to Jarvis."""
+    """Persist scheduled messages until they have been delivered."""
 
-    def __init__(self, notify: Callable[[str], None]):
+    def __init__(self, notify: Callable[[str, str], None]):
         self.notify = notify
-        self.timers: list = []
         self.lock = threading.Lock()
+        self.path = data_dir() / "scheduled.json"
+        self.timers: dict = {}
+        try:
+            records = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            records = []
+        if not isinstance(records, list) or any(
+            not isinstance(item, dict)
+            or not isinstance(item.get("id"), str)
+            or not isinstance(item.get("message"), str)
+            or not isinstance(item.get("due_at"), (int, float))
+            or not math.isfinite(item["due_at"])
+            for item in records
+        ):
+            raise ValueError(f"Invalid scheduled reminders in {self.path}")
+        self.records = {item["id"]: item for item in records}
+        if len(self.records) != len(records):
+            raise ValueError(f"Duplicate scheduled reminder IDs in {self.path}")
+        for item in records:
+            self._start(item)
 
-    def add(self, seconds: float, message: str) -> None:
-        timer = threading.Timer(seconds, self._fire, args=(message,))
+    def _save(self) -> None:
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=self.path.parent, delete=False) as file:
+                temporary = Path(file.name)
+                json.dump(list(self.records.values()), file, ensure_ascii=False)
+            os.replace(temporary, self.path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+
+    def _start(self, item: dict) -> None:
+        timer = threading.Timer(max(0, item["due_at"] - time.time()), self._fire, args=(item["id"],))
         timer.daemon = True
-        with self.lock:
-            self.timers.append(timer)
+        self.timers[item["id"]] = timer
         timer.start()
 
-    def _fire(self, message: str) -> None:
+    def add(self, seconds: float, message: str) -> None:
+        item = {"id": uuid.uuid4().hex, "due_at": time.time() + seconds, "message": message}
         with self.lock:
-            self.timers = [t for t in self.timers if t is not threading.current_thread()]
-        self.notify(message)
+            self.records[item["id"]] = item
+            try:
+                self._save()
+            except OSError:
+                del self.records[item["id"]]
+                raise
+            self._start(item)
+
+    def _fire(self, item_id: str) -> None:
+        with self.lock:
+            self.timers.pop(item_id, None)
+            item = self.records.get(item_id)
+            if item is not None:
+                self.notify(item_id, item["message"])
+
+    def contains(self, item_id: str) -> bool:
+        with self.lock:
+            return item_id in self.records
+
+    def acknowledge(self, item_id: str) -> None:
+        with self.lock:
+            item = self.records.pop(item_id, None)
+            if item is not None:
+                try:
+                    self._save()
+                except OSError:
+                    self.records[item_id] = item
+                    raise
 
     def cancel_all(self) -> int:
         with self.lock:
-            active = [t for t in self.timers if t.is_alive()]
-            for timer in active:
+            count = len(self.records)
+            records = self.records
+            self.records = {}
+            try:
+                self._save()
+            except OSError:
+                self.records = records
+                raise
+            for timer in self.timers.values():
                 timer.cancel()
-            self.timers = []
-        return len(active)
+            self.timers.clear()
+        return count
 
 
 MIC = object()  # put this in Jarvis.input_queue to make it listen to the microphone once
@@ -550,7 +893,7 @@ class Jarvis:
         self.recognizer = sr.Recognizer()
         self.recognizer.pause_threshold = 1
         self.offline = OfflineRecognizer(self.lang) if offline and not text_mode else None
-        self.wake_detector = WakeWordDetector() if wake_word and not text_mode and input_queue is None else None
+        self.wake_detector = WakeWordDetector() if wake_word and not text_mode else None
         if not text_mode:
             # Calibrate once at startup instead of before every command.
             with sr.Microphone() as source:
@@ -575,15 +918,16 @@ class Jarvis:
         self.engine.runAndWait()
         self.emit("state", "idle")
 
-    def notify(self, message: str) -> None:
-        """Called from timer threads: show the message now, speak it from the main thread as soon as possible."""
-        if self.text_mode and self.input_queue is None:
-            print(f"\n⏰ {message}")
-        self.announcements.put(message)
+    def notify(self, item_id: str, message: str) -> None:
+        """Queue timer notifications for speech on the assistant thread."""
+        self.announcements.put((item_id, message))
 
     def speak_announcements(self) -> None:
         while not self.announcements.empty():
-            self.say(self.announcements.get())
+            item_id, message = self.announcements.get()
+            if self.scheduler.contains(item_id):
+                self.say(message)
+                self.scheduler.acknowledge(item_id)
 
     # ---- Input ----
 
@@ -591,14 +935,42 @@ class Jarvis:
         if self.input_queue is not None:
             return self._listen_queue()
         if self.text_mode:
-            text = input("You: ").strip().lower()
-            return text or None
+            return self._listen_console()
         return self.listen_microphone()
+
+    def _listen_console(self) -> str | None:
+        result: queue.Queue = queue.Queue(maxsize=1)
+
+        def read_input():
+            try:
+                result.put(input("You: "))
+            except (EOFError, OSError) as exc:
+                result.put(exc)
+
+        threading.Thread(target=read_input, daemon=True).start()
+        while True:
+            self.speak_announcements()
+            try:
+                value = result.get(timeout=0.3)
+            except queue.Empty:
+                continue
+            if isinstance(value, (EOFError, OSError)):
+                raise value
+            text = value.strip().lower()
+            return text or None
 
     def _listen_queue(self) -> str | None:
         """Used by the GUI: wait for typed text (or MIC) while still speaking timer announcements."""
         while True:
             self.speak_announcements()
+            if self.wake_detector and self.input_queue.empty() and self.announcements.empty():
+                heard = self.wake_detector.wait(
+                    lambda: not self.input_queue.empty() or not self.announcements.empty()
+                )
+                if heard and self.input_queue.empty() and self.announcements.empty():
+                    self.say(self.t("wake"))
+                    return self.listen_microphone()
+                continue
             try:
                 item = self.input_queue.get(timeout=0.3)
             except queue.Empty:
@@ -641,13 +1013,17 @@ class Jarvis:
         self.emit("user", query)
         return query.lower()
 
-    def ask(self, key: str) -> str | None:
-        self.say(self.t(key))
+    def ask(self, key: str, *args) -> str | None:
+        self.say(self.t(key, *args))
         return self.listen()
 
-    def confirm(self, key: str) -> bool:
-        answer = self.ask(key) or ""
-        return any(find_phrase(word, answer) for word in YES_WORDS[self.lang])
+    def confirm(self, key: str, *args) -> bool:
+        answer = (self.ask(key, *args) or "").strip().lower().strip(" \t\r\n.,!?")
+        polite = {"en": ("please",), "fr": ("s'il te plaît", "s'il vous plaît"), "hi": ("जी",)}
+        return any(
+            answer == word or any(answer == f"{word} {suffix}" for suffix in polite[self.lang])
+            for word in YES_WORDS[self.lang]
+        )
 
     # ---- Main loop ----
 
@@ -670,6 +1046,7 @@ class Jarvis:
         """Run the command in the query. Returns False when the assistant should stop."""
         self.emit("state", "thinking")
         name, rest = find_command(query, self.lang)
+        LOGGER.debug("Command: %s", name or "fallback")
         try:
             if name is None:
                 self.fallback(query)
@@ -677,6 +1054,7 @@ class Jarvis:
             func = next(cmd.func for cmd in COMMANDS if cmd.name == name)
             return func(self, query, rest) is not False
         except Exception as exc:  # one broken command shouldn't crash the whole assistant
+            LOGGER.debug("Command failed (%s)", type(exc).__name__)
             print(f"[error] {name or 'fallback'}: {exc!r}", file=sys.stderr)
             self.say(self.t("command_failed"))
             return True
@@ -688,6 +1066,12 @@ class Jarvis:
         answer = calculate(query, self.lang)
         if answer:
             self.say(self.t("calc_result", *answer))
+        elif suggestion := suggest_command(query, self.lang):
+            phrase, corrected = suggestion
+            if self.confirm("confirm_fuzzy", phrase):
+                self.handle(corrected)
+            else:
+                self.say(self.t("cancelled"))
         elif self.ai_enabled:
             self.ask_ai(query)
         else:
@@ -696,7 +1080,7 @@ class Jarvis:
     def run(self) -> None:
         while True:
             self.speak_announcements()
-            if self.wake_detector:
+            if self.wake_detector and self.input_queue is None:
                 self.emit("state", "idle")
                 if not self.wake_detector.wait(lambda: not self.announcements.empty()):
                     continue
@@ -758,6 +1142,36 @@ class Jarvis:
         else:
             self.say(self.t("no_result"))
 
+    @command(en=["dictionary definition of", "dictionary meaning of", "dictionary define"], fr=[], hi=[])
+    def cmd_dictionary(self, query, rest):
+        word = rest.strip()
+        if not re.fullmatch(r"[a-z]+(?:[-'][a-z]+)*", word) or len(word) > 64:
+            self.say(self.t("dictionary_invalid"))
+            return
+        if not self.confirm("confirm_dictionary", word):
+            self.say(self.t("cancelled"))
+            return
+        try:
+            definition = dictionary_definition(word)
+        except (requests.exceptions.RequestException, ValueError) as exc:
+            LOGGER.debug("Dictionary lookup failed (%s)", type(exc).__name__)
+            self.say(self.t("lookup_failed"))
+            return
+        self.say(self.t("dictionary_result", word, definition) if definition else self.t("no_result"))
+
+    @command(en=["latest news headlines", "news headlines"], fr=[], hi=[])
+    def cmd_news(self, query, rest):
+        if not self.confirm("confirm_news"):
+            self.say(self.t("cancelled"))
+            return
+        try:
+            headlines = news_headlines()
+        except (requests.exceptions.RequestException, ValueError) as exc:
+            LOGGER.debug("News lookup failed (%s)", type(exc).__name__)
+            self.say(self.t("lookup_failed"))
+            return
+        self.say(self.t("news_result", "; ".join(headlines)) if headlines else self.t("no_result"))
+
     @command(en=["search google for", "search google", "google search", "search for", "search"],
              fr=["cherche sur google", "recherche sur google", "cherche", "recherche"],
              hi=["गूगल पर खोजो", "गूगल पर सर्च करो", "गूगल करो", "खोजो", "सर्च करो", "ढूंढो"])
@@ -791,6 +1205,31 @@ class Jarvis:
         else:
             self.say(self.t("not_understood"))
 
+    @command(en=["open saved file", "open saved folder"], fr=[], hi=[])
+    def cmd_open_saved_path(self, query, rest):
+        name = strip_fillers(rest, self.lang)
+        paths = self.config.get("paths")
+        raw_path = paths.get(name) if isinstance(paths, dict) else None
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            self.say(self.t("saved_path_invalid"))
+            return
+        path = Path(raw_path).expanduser()
+        if not path.is_absolute():
+            self.say(self.t("saved_path_invalid"))
+            return
+        if not self.confirm("confirm_saved_path", name, str(path)):
+            self.say(self.t("cancelled"))
+            return
+        is_file = bool(find_phrase("open saved file", query))
+        if not (path.is_file() if is_file else path.is_dir()):
+            self.say(self.t("saved_path_missing"))
+            return
+        self.say(self.t("opening", name))
+        try:
+            open_path(path)
+        except OSError:
+            self.say(self.t("open_failed"))
+
     @command(en=["play music", "play song", "play", "music"], fr=["joue de la musique", "joue", "musique"],
              hi=["गाना बजाओ", "संगीत बजाओ", "गाना", "बजाओ"])
     def cmd_play_music(self, query, rest):
@@ -811,6 +1250,25 @@ class Jarvis:
             open_path(song)
         except OSError:
             self.say(self.t("open_failed"))
+
+    @command(en=["pause music", "pause", "resume music"],
+             fr=["mets la musique en pause", "reprends la musique", "pause musique"],
+             hi=["गाना रोको", "संगीत रोकें", "गाना फिर चलाओ"])
+    def cmd_media_toggle(self, query, rest):
+        control_media("toggle")
+        self.say(self.t("media_toggle"))
+
+    @command(en=["next song", "next track"], fr=["chanson suivante", "morceau suivant"],
+             hi=["अगला गाना", "अगला गीत"])
+    def cmd_media_next(self, query, rest):
+        control_media("next")
+        self.say(self.t("media_next"))
+
+    @command(en=["previous song", "previous track"], fr=["chanson précédente", "morceau précédent"],
+             hi=["पिछला गाना", "पिछला गीत"])
+    def cmd_media_previous(self, query, rest):
+        control_media("previous")
+        self.say(self.t("media_previous"))
 
     @command(en=["screenshot", "screen shot"], fr=["capture d'écran", "capture"], hi=["स्क्रीनशॉट"])
     def cmd_screenshot(self, query, rest):
@@ -968,6 +1426,67 @@ class Jarvis:
         answer = calculate(rest or query, self.lang)
         self.say(self.t("calc_result", *answer) if answer else self.t("calc_failed"))
 
+    @command(en=["convert"], fr=[], hi=[])
+    def cmd_convert(self, query, rest):
+        answer = convert_units(rest)
+        self.say(self.t("convert_result", *answer) if answer else self.t("convert_failed"))
+
+    @command(en=["convert currency"], fr=[], hi=[])
+    def cmd_currency(self, query, rest):
+        parsed = parse_currency(rest)
+        if not parsed:
+            self.say(self.t("currency_invalid"))
+            return
+        amount, source, target = parsed
+        if not self.confirm("confirm_currency", source, target):
+            self.say(self.t("cancelled"))
+            return
+        try:
+            result = currency_conversion(amount, source, target)
+        except (requests.exceptions.RequestException, ValueError) as exc:
+            LOGGER.debug("Currency lookup failed (%s)", type(exc).__name__)
+            self.say(self.t("lookup_failed"))
+            return
+        self.say(self.t("currency_result", amount, source, result[0], target, result[1])
+                 if result else self.t("no_result"))
+
+    @command(en=["read clipboard", "read the clipboard"],
+             fr=["lis le presse-papiers"], hi=["क्लिपबोर्ड पढ़ो"])
+    def cmd_clipboard_read(self, query, rest):
+        if not self.confirm("confirm_clipboard_read"):
+            self.say(self.t("cancelled"))
+            return
+        text = pyperclip.paste()
+        if not text:
+            self.say(self.t("clipboard_empty"))
+        elif len(text) > 500:
+            self.say(self.t("clipboard_too_long"))
+        else:
+            self.say(self.t("clipboard_result", text))
+
+    @command(en=["copy to clipboard", "copy"],
+             fr=["copie dans le presse-papiers"], hi=["क्लिपबोर्ड पर कॉपी करो"])
+    def cmd_clipboard_copy(self, query, rest):
+        text = re.sub(r"^to clipboard(?:\s+|$)", "", rest)
+        text = re.sub(r"\s+to clipboard\s*$", "", text).strip()
+        if not text or len(text) > 5000:
+            self.say(self.t("clipboard_copy_invalid"))
+            return
+        if not self.confirm("confirm_clipboard_copy"):
+            self.say(self.t("cancelled"))
+            return
+        pyperclip.copy(text)
+        self.say(self.t("clipboard_copied"))
+
+    @command(en=["clear clipboard", "clear the clipboard"],
+             fr=["efface le presse-papiers"], hi=["क्लिपबोर्ड साफ करो"])
+    def cmd_clipboard_clear(self, query, rest):
+        if not self.confirm("confirm_clipboard_clear"):
+            self.say(self.t("cancelled"))
+            return
+        pyperclip.copy("")
+        self.say(self.t("clipboard_cleared"))
+
     @command(en=["change your name"], fr=["change ton nom", "changer ton nom"], hi=["अपना नाम बदलो", "नाम बदलो"])
     def cmd_change_name(self, query, rest):
         new_name = self.ask("ask_name")
@@ -1018,6 +1537,15 @@ class Jarvis:
     def cmd_restart(self, query, rest):
         return self._power("restart")
 
+    @command(en=["lock screen", "lock the screen", "lock computer", "lock the computer"],
+             fr=["verrouille l'écran", "verrouille l'ordinateur"],
+             hi=["स्क्रीन लॉक करो", "कंप्यूटर लॉक करो"])
+    def cmd_lock_screen(self, query, rest):
+        if self.confirm("confirm_lock_screen"):
+            lock_screen()
+        else:
+            self.say(self.t("cancelled"))
+
     @command(en=["exit", "go offline", "goodbye", "stop listening", "quit"],
              fr=["au revoir", "hors ligne", "repos", "quitte"], hi=["अलविदा", "बंद करो", "ऑफलाइन", "चुप हो जाओ"])
     def cmd_exit(self, query, rest):
@@ -1033,14 +1561,19 @@ def main(argv=None) -> int:
     parser.add_argument("--gui", action="store_true", help="open the graphical window")
     parser.add_argument("--wake-word", action="store_true", help='wait for "Hey Jarvis" before each command')
     parser.add_argument("--offline", action="store_true", help="recognize speech without the internet (Vosk)")
+    parser.add_argument("--debug", action="store_true", help="print debug diagnostics to stderr")
     parser.add_argument("--ai", action=argparse.BooleanOptionalAction, default=None,
                         help="answer unknown questions with an AI model (see README)")
     args = parser.parse_args(argv)
 
+    if args.debug:
+        configure_debug()
+
     if args.gui:
         import jarvis_gui
 
-        return jarvis_gui.run_gui(lang=args.lang, text_mode=args.text, offline=args.offline, ai=args.ai)
+        return jarvis_gui.run_gui(lang=args.lang, text_mode=args.text, offline=args.offline, ai=args.ai,
+                                  wake_word=args.wake_word)
 
     try:
         jarvis = Jarvis(lang=args.lang, text_mode=args.text, offline=args.offline, wake_word=args.wake_word, ai=args.ai)

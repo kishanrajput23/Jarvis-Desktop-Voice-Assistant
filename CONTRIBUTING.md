@@ -17,7 +17,14 @@ git clone https://github.com/<your-username>/Jarvis-Desktop-Voice-Assistant.git
 cd Jarvis-Desktop-Voice-Assistant
 python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt pytest ruff
+pip install -r requirements.txt pytest pytest-cov ruff
+```
+
+Optionally install the pre-commit hook to run Ruff before each commit:
+
+```bash
+pip install "pre-commit>=3,<4"
+pre-commit install
 ```
 
 Jarvis needs Python 3.10 or newer. You can try your changes without a microphone, in the terminal or in the window:
@@ -53,7 +60,7 @@ The [README](README.md#add-your-own-command) has a complete example.
 
 ```bash
 ruff check .
-pytest
+pytest --cov=jarvis --cov=jarvis_gui --cov-report=term-missing
 ```
 
 - Keep pull requests focused on one change.

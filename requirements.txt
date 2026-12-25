@@ -2,6 +2,7 @@
 pyttsx3>=2.90,<2.99
 requests>=2.26
 PyAutoGUI~=0.9.54
+pyperclip>=1.8,<2
 # PyAutoGUI needs Pillow to take screenshots
 Pillow>=9.2
 # 3.12+ is needed on Python 3.13+, which removed the aifc/audioop modules
