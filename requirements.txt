@@ -8,5 +8,5 @@ Pillow>=9.2
 # 3.12+ is needed on Python 3.13+, which removed the aifc/audioop modules
 SpeechRecognition>=3.10.4,<4
 PyAudio~=0.2.14
-pyjokes==0.6.0
+pyjokes==0.8.3
 psutil>=5.9
