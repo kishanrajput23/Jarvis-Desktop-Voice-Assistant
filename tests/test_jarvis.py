@@ -929,6 +929,30 @@ def test_gui_microphone_shortcut_respects_text_mode():
     assert window.commands.get_nowait() is jarvis.MIC
 
 
+def test_gui_speech_can_be_stopped_between_segments():
+    events = []
+    engine = mock.MagicMock()
+    assistant = jarvis.Jarvis(text_mode=True, engine=engine, config=jarvis.DEFAULT_CONFIG,
+                              on_event=lambda kind, text: events.append((kind, text)))
+    engine.runAndWait.side_effect = assistant.stop_speaking
+
+    assistant.say("First sentence. Second sentence.")
+
+    assert spoken(assistant) == ["First sentence."]
+    assert events[-2:] == [("state", "speaking"), ("state", "idle")]
+
+
+def test_gui_stop_shortcut_requests_speech_interruption():
+    pytest.importorskip("tkinter")
+    import jarvis_gui
+
+    window = jarvis_gui.JarvisWindow.__new__(jarvis_gui.JarvisWindow)
+    window.assistant = mock.Mock()
+
+    assert window.stop_speaking() == "break"
+    window.assistant.stop_speaking.assert_called_once_with()
+
+
 def fake_response(payload):
     response = mock.MagicMock()
     response.json.return_value = payload

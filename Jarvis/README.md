@@ -125,7 +125,7 @@ Jarvis understands and speaks English, French (`--lang fr`) and Hindi (`--lang h
 - **Volume:** "Volume up", "Volume down", "Mute"
 - **Personal touch:** "Call me Tony", "Change your name"
 - **AI answers:** with `--ai`, anything else is answered by an AI model
-- **Hands-free:** with `--wake-word`, Jarvis waits for "Hey Jarvis" in the terminal or GUI; Ctrl+Space also starts push-to-talk in the window
+- **Hands-free:** with `--wake-word`, Jarvis waits for "Hey Jarvis" in the terminal or GUI; Ctrl+Space starts push-to-talk and Escape or Stop interrupts speech in the window
 - **No internet needed for speech:** with `--offline`, speech is recognised on your computer
 - **Jokes, shutdown and restart** (after asking for confirmation)
 

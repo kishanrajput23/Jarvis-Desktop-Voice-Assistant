@@ -716,6 +716,22 @@ def init_engine(lang: str, rate: int = 170):
     return engine
 
 
+def _speech_chunks(text: str, max_chars: int = 180) -> list[str]:
+    chunks = []
+    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
+        words = sentence.split()
+        current = ""
+        for word in words:
+            if current and len(current) + len(word) + 1 > max_chars:
+                chunks.append(current)
+                current = word
+            else:
+                current = f"{current} {word}".strip()
+        if current:
+            chunks.append(current)
+    return chunks
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Optional extras: wake word ("Hey Jarvis") and offline speech recognition
 # ---------------------------------------------------------------------------------------------------------------
@@ -884,6 +900,7 @@ class Jarvis:
         self.text_mode = text_mode
         self.input_queue = input_queue
         self.on_event = on_event
+        self._speech_stop_requested = threading.Event()
         self.ai_enabled = self.config["ai"]["enabled"] if ai is None else ai
         self.ai_history: list = []
         self.engine = engine if engine is not None else init_engine(self.lang, self.config["voice_rate"])
@@ -911,12 +928,22 @@ class Jarvis:
             self.on_event(kind, text)
 
     def say(self, text: str) -> None:
+        self._speech_stop_requested.clear()
         print(f"{self.name}: {text}")
         self.emit("assistant", text)
         self.emit("state", "speaking")
-        self.engine.say(text)
-        self.engine.runAndWait()
-        self.emit("state", "idle")
+        segments = _speech_chunks(text) if self.on_event else [text]
+        try:
+            for segment in segments:
+                if self.on_event and self._speech_stop_requested.is_set():
+                    break
+                self.engine.say(segment)
+                self.engine.runAndWait()
+        finally:
+            self.emit("state", "idle")
+
+    def stop_speaking(self) -> None:
+        self._speech_stop_requested.set()
 
     def notify(self, item_id: str, message: str) -> None:
         """Queue timer notifications for speech on the assistant thread."""

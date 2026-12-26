@@ -24,6 +24,7 @@ class JarvisWindow:
         self.options = {"lang": lang, "text_mode": text_mode, "offline": offline, "ai": ai, "wake_word": wake_word}
         self.events: queue.Queue = queue.Queue()
         self.commands: queue.Queue = queue.Queue()
+        self.assistant = None
         self.microphone_available = not text_mode
         self.state = "thinking"
         self.tick = 0
@@ -45,6 +46,7 @@ class JarvisWindow:
         self.root.configure(bg=BACKGROUND)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.bind("<Control-space>", self.push_to_talk)
+        self.root.bind("<Escape>", self.stop_speaking)
 
         self.canvas = tk.Canvas(self.root, width=size(220), height=size(220), bg=BACKGROUND, highlightthickness=0)
         self.canvas.pack(pady=(size(18), 0))
@@ -72,6 +74,7 @@ class JarvisWindow:
         self.mic_button = tk.Button(bar, text="🎤 Speak", command=self.push_to_talk, **button)
         if not text_mode:
             self.mic_button.pack(side=tk.LEFT, padx=(size(8), 0), ipady=size(4))
+        self.stop_button = tk.Button(bar, text="Stop", command=self.stop_speaking, **button)
 
         threading.Thread(target=self.worker, daemon=True).start()
         self.root.after(40, self.update)
@@ -101,6 +104,7 @@ class JarvisWindow:
         except (AttributeError, OSError, RuntimeError, ValueError) as exc:
             self.events.put(("startup_failed", str(exc)))
             return
+        self.assistant = assistant
         self.events.put(("ready", assistant.name))
         try:
             assistant.wish_me()
@@ -125,7 +129,13 @@ class JarvisWindow:
             self.commands.put(jarvis.MIC)
         return "break"
 
+    def stop_speaking(self, _event=None):
+        if self.assistant is not None:
+            self.assistant.stop_speaking()
+        return "break"
+
     def close(self):
+        self.stop_speaking()
         self.commands.put(None)
         self.root.destroy()
 
@@ -143,6 +153,10 @@ class JarvisWindow:
             kind, text = self.events.get()
             if kind == "state":
                 self.state = text
+                if self.state == "speaking":
+                    self.stop_button.pack(side=tk.LEFT, padx=(self.px(8), 0), ipady=self.px(4))
+                else:
+                    self.stop_button.pack_forget()
             elif kind == "ready":
                 self.root.title(text)
             elif kind == "no_mic":

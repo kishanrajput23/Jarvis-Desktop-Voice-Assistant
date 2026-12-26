@@ -106,7 +106,7 @@ supported Wayland clipboard tool.
 Other highlights:
 
 - **Three languages**: English, French (`--lang fr`) and Hindi (`--lang hi`).
-- **Graphical window** (`--gui`) with an animated orb, the conversation history and push-to-talk (Ctrl+Space).
+- **Graphical window** (`--gui`) with an animated orb, conversation history, push-to-talk (Ctrl+Space), and a Stop button or Escape shortcut to interrupt speech.
 - **"Hey Jarvis" wake word** (`--wake-word`), detected locally in the terminal or GUI. After the wake word,
   Google speech recognition sends the command audio over the internet unless `--offline` is also enabled.
 - **Offline speech recognition** (`--offline`) with [Vosk](https://alphacephei.com/vosk/).
