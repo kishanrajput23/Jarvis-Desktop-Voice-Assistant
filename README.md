@@ -214,7 +214,7 @@ flowchart LR
 | `python Jarvis/jarvis.py` | Voice mode in English |
 | `python Jarvis/jarvis.py --lang fr` | Speak French (`--lang hi` for Hindi). You can also set `JARVIS_LANG` or `language` in the settings file |
 | `python Jarvis/jarvis.py --text` | Type commands instead of speaking |
-| `python Jarvis/jarvis.py --gui` | Open the window. Type, press **🎤 Speak**, or use Ctrl+Space to talk |
+| `python Jarvis/jarvis.py --gui` | Open the window. Type, press **🎤 Speak**, use Ctrl+Space to talk, or open **Settings** |
 | `python Jarvis/jarvis.py --gui --wake-word` | Enable hands-free wake-word detection in the window; typing and push-to-talk remain available |
 | `python Jarvis/jarvis.py --wake-word` | Wait for "Hey Jarvis" before each command (needs `pip install openwakeword`) |
 | `python Jarvis/jarvis.py --offline` | Recognize speech without the internet (needs `pip install vosk`; downloads a ~40 MB model the first time) |
@@ -235,6 +235,7 @@ includes conversation text, and existing error messages may include exception de
 ## 📌Configuration
 
 On its first run Jarvis creates a settings file at `~/.jarvis/config.json` (`C:\Users\<you>\.jarvis\config.json` on Windows). Your notes are saved next to it in `notes.txt`. Set the `JARVIS_HOME` environment variable to use a different folder.
+The GUI's **Settings** button lets you edit the assistant name, your name, language, city, and speaking rate; restart Jarvis for saved changes to take effect.
 
 ```json
 {
@@ -315,12 +316,12 @@ ruff check .
 
 ## 📌Roadmap
 
-Done recently: graphical window, wake word, offline speech recognition, AI answers, Hindi, weather, timers and reminders, settings file.
+Done recently: graphical window, GUI settings, speech interruption, music playback controls, wake word, offline speech recognition, AI answers, Hindi, weather, timers and reminders.
 
 Ideas for what's next (contributions welcome!):
 
 - [ ] Read out calendar events and unread email
-- [ ] Control music playback (pause, next song)
+- [x] Control music playback (pause, next song)
 - [ ] Send WhatsApp or Telegram messages
 - [ ] More languages (Spanish, German, ...)
 - [ ] Face recognition to greet different users

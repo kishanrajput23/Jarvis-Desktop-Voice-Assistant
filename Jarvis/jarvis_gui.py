@@ -8,6 +8,7 @@ import queue
 import sys
 import threading
 import tkinter as tk
+from tkinter import messagebox
 
 import jarvis
 
@@ -17,6 +18,31 @@ TEXT = "#e6edf7"
 MUTED = "#8a9bb8"
 STATE_COLORS = {"idle": "#1f8ef1", "listening": "#2ecc71", "thinking": "#f5a623", "speaking": "#00d4ff"}
 STATE_LABELS = {"idle": "Ready", "listening": "Listening...", "thinking": "Thinking...", "speaking": "Speaking..."}
+
+
+def save_settings(config, assistant_name, user_name, language, city, voice_rate):
+    assistant_name = assistant_name.strip()
+    if not assistant_name:
+        raise ValueError("Assistant name cannot be blank.")
+    if language not in jarvis.STRINGS:
+        raise ValueError("Choose a supported language.")
+    try:
+        voice_rate = int(voice_rate)
+    except (TypeError, ValueError):
+        raise ValueError("Speech rate must be a number between 80 and 300.") from None
+    if not 80 <= voice_rate <= 300:
+        raise ValueError("Speech rate must be between 80 and 300.")
+
+    updated = {
+        **config,
+        "assistant_name": assistant_name,
+        "user_name": user_name.strip(),
+        "language": language,
+        "city": city.strip(),
+        "voice_rate": voice_rate,
+    }
+    jarvis.save_config(updated)
+    return updated
 
 
 class JarvisWindow:
@@ -50,8 +76,15 @@ class JarvisWindow:
 
         self.canvas = tk.Canvas(self.root, width=size(220), height=size(220), bg=BACKGROUND, highlightthickness=0)
         self.canvas.pack(pady=(size(18), 0))
-        self.status = tk.Label(self.root, text="Starting...", bg=BACKGROUND, fg=MUTED, font=("Segoe UI", 11))
-        self.status.pack()
+        status_bar = tk.Frame(self.root, bg=BACKGROUND)
+        status_bar.pack(fill=tk.X, padx=size(16))
+        self.status = tk.Label(status_bar, text="Starting...", bg=BACKGROUND, fg=MUTED, font=("Segoe UI", 11))
+        self.status.pack(side=tk.LEFT, expand=True)
+        tk.Button(
+            status_bar, text="Settings", command=self.open_settings, bg=PANEL, fg=TEXT,
+            activebackground="#1b2942", activeforeground=TEXT, relief=tk.FLAT,
+            font=("Segoe UI", 10), cursor="hand2",
+        ).pack(side=tk.RIGHT)
 
         # The input bar is packed before the log so a short window shrinks the log, not the bar.
         bar = tk.Frame(self.root, bg=BACKGROUND)
@@ -138,6 +171,74 @@ class JarvisWindow:
         self.stop_speaking()
         self.commands.put(None)
         self.root.destroy()
+
+    def open_settings(self):
+        config = jarvis.load_config()
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Jarvis settings")
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+        dialog.configure(bg=BACKGROUND)
+        dialog.grab_set()
+
+        fields = tk.Frame(dialog, bg=BACKGROUND)
+        fields.pack(fill=tk.BOTH, padx=self.px(20), pady=self.px(16))
+        variables = {
+            "Assistant name": tk.StringVar(dialog, value=config.get("assistant_name", "")),
+            "Your name": tk.StringVar(dialog, value=config.get("user_name", "")),
+            "Language": tk.StringVar(dialog, value=config.get("language", "en")),
+            "City": tk.StringVar(dialog, value=config.get("city", "")),
+            "Speech rate": tk.StringVar(dialog, value=str(config.get("voice_rate", 170))),
+        }
+        for row, (label, variable) in enumerate(variables.items()):
+            tk.Label(fields, text=label, bg=BACKGROUND, fg=TEXT, font=("Segoe UI", 10)).grid(
+                row=row, column=0, sticky=tk.W, padx=(0, self.px(12)), pady=self.px(5)
+            )
+            if label == "Language":
+                widget = tk.OptionMenu(fields, variable, *jarvis.STRINGS.keys())
+                widget.configure(bg=PANEL, fg=TEXT, activebackground="#1b2942", activeforeground=TEXT,
+                                 relief=tk.FLAT, highlightthickness=0)
+            elif label == "Speech rate":
+                widget = tk.Spinbox(fields, textvariable=variable, from_=80, to=300, width=8)
+            else:
+                widget = tk.Entry(fields, textvariable=variable, bg=PANEL, fg=TEXT, insertbackground=TEXT,
+                                  relief=tk.FLAT, width=28)
+            widget.grid(row=row, column=1, sticky=tk.EW, pady=self.px(5))
+        fields.columnconfigure(1, weight=1)
+        tk.Label(
+            dialog, text="Changes apply the next time Jarvis starts.", bg=BACKGROUND, fg=MUTED,
+            font=("Segoe UI", 9),
+        ).pack(padx=self.px(20), pady=(0, self.px(8)), anchor=tk.W)
+
+        buttons = tk.Frame(dialog, bg=BACKGROUND)
+        buttons.pack(fill=tk.X, padx=self.px(20), pady=(0, self.px(16)))
+
+        def save():
+            try:
+                save_settings(
+                    config,
+                    variables["Assistant name"].get(),
+                    variables["Your name"].get(),
+                    variables["Language"].get(),
+                    variables["City"].get(),
+                    variables["Speech rate"].get(),
+                )
+            except ValueError as exc:
+                messagebox.showerror("Invalid settings", str(exc), parent=dialog)
+                return
+            except OSError as exc:
+                messagebox.showerror("Could not save settings", str(exc), parent=dialog)
+                return
+            dialog.destroy()
+            self.add_message("system", "Settings saved. Restart Jarvis to apply them.")
+
+        tk.Button(buttons, text="Cancel", command=dialog.destroy, relief=tk.FLAT, cursor="hand2").pack(
+            side=tk.RIGHT, padx=(self.px(8), 0), ipadx=self.px(8), ipady=self.px(3)
+        )
+        tk.Button(
+            buttons, text="Save", command=save, bg="#1f8ef1", fg="white",
+            activebackground="#3aa0ff", relief=tk.FLAT, cursor="hand2",
+        ).pack(side=tk.RIGHT, ipadx=self.px(10), ipady=self.px(3))
 
     # ---- Drawing ----
 

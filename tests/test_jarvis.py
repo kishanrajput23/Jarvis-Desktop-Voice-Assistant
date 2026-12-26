@@ -953,6 +953,38 @@ def test_gui_stop_shortcut_requests_speech_interruption():
     window.assistant.stop_speaking.assert_called_once_with()
 
 
+def test_gui_settings_save_preserves_other_configuration(jarvis_home):
+    import jarvis_gui
+
+    config = {**jarvis.DEFAULT_CONFIG, "websites": {"blog": "https://example.com"}}
+    updated = jarvis_gui.save_settings(config, " Friday ", " Tony ", "fr", " Paris ", "190")
+
+    assert updated["assistant_name"] == "Friday"
+    assert updated["user_name"] == "Tony"
+    assert updated["language"] == "fr"
+    assert updated["city"] == "Paris"
+    assert updated["voice_rate"] == 190
+    saved = json.loads((jarvis_home / "config.json").read_text(encoding="utf-8"))
+    assert saved["websites"] == {"blog": "https://example.com"}
+    assert saved["ai"] == jarvis.DEFAULT_CONFIG["ai"]
+
+
+@pytest.mark.parametrize("values", [
+    (" ", "Tony", "en", "Paris", "170"),
+    ("Jarvis", "Tony", "es", "Paris", "170"),
+    ("Jarvis", "Tony", "en", "Paris", "fast"),
+    ("Jarvis", "Tony", "en", "Paris", "79"),
+    ("Jarvis", "Tony", "en", "Paris", "301"),
+])
+def test_gui_settings_reject_invalid_values(values):
+    import jarvis_gui
+
+    with mock.patch.object(jarvis, "save_config") as save_config:
+        with pytest.raises(ValueError):
+            jarvis_gui.save_settings(jarvis.DEFAULT_CONFIG, *values)
+    save_config.assert_not_called()
+
+
 def fake_response(payload):
     response = mock.MagicMock()
     response.json.return_value = payload
