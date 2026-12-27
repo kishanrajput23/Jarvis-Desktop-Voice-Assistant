@@ -146,7 +146,7 @@ STRINGS = {
         "confirm_calendar": "Read my next five Google Calendar events? Access is read-only.",
         "confirm_email": "Check unread Gmail messages? I'll read sender and subject only; access is read-only.",
         "google_failed": ("Google read-only access isn't ready. Check the optional Google extra and OAuth setup "
-                          "in the README."),
+                          "in the user guide."),
         "no_calendar_events": "There are no upcoming calendar events.",
         "calendar_events": "Upcoming calendar events: {}.",
         "no_unread_email": "There are no unread Gmail messages.",
@@ -303,7 +303,7 @@ STRINGS = {
         "confirm_email": ("Vérifier les messages Gmail non lus ? Je lirai uniquement l'expéditeur et l'objet ; "
                           "l'accès est en lecture seule."),
         "google_failed": ("L'accès Google en lecture seule n'est pas configuré. Vérifiez l'option Google et OAuth "
-                          "dans le README."),
+                          "dans le guide d'utilisation."),
         "no_calendar_events": "Il n'y a aucun événement à venir dans le calendrier.",
         "calendar_events": "Événements Google Calendar à venir : {}.",
         "no_unread_email": "Il n'y a aucun message Gmail non lu.",
@@ -463,7 +463,7 @@ STRINGS = {
         "open_failed": "माफ़ कीजिए, मैं उसे नहीं खोल पाया।",
         "confirm_calendar": "क्या अगले पाँच Google Calendar कार्यक्रम पढ़ूँ? पहुँच केवल-पढ़ने की है।",
         "confirm_email": "क्या अपठित Gmail संदेश जाँचूँ? मैं केवल प्रेषक और विषय पढ़ूँगा; पहुँच केवल-पढ़ने की है।",
-        "google_failed": "Google केवल-पढ़ने की पहुँच तैयार नहीं है। README में Google विकल्प और OAuth सेटअप देखें।",
+        "google_failed": "Google केवल-पढ़ने की पहुँच तैयार नहीं है। यूज़र गाइड में Google विकल्प और OAuth सेटअप देखें।",
         "no_calendar_events": "कैलेंडर में कोई आगामी कार्यक्रम नहीं है।",
         "calendar_events": "आगामी Google Calendar कार्यक्रम: {}।",
         "no_unread_email": "कोई अपठित Gmail संदेश नहीं है।",

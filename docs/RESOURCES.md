@@ -11,7 +11,7 @@ Voice commands are processed using speech and text-based techniques. Understandi
 👉 [Introduction to NLP](https://www.mygreatlearning.com/academy/learn-for-free/courses/introduction-to-natural-language-processing)
 
 ### 🤖 Intelligence & Generative AI
-Jarvis can already pass questions it doesn't understand to an AI model (see [AI answers](README.md#ai-answers) in the README). Learning Generative AI concepts will help you turn it into a smarter conversational assistant capable of performing web-based tasks.  
+Jarvis can already pass questions it doesn't understand to an AI model (see [AI answers](GUIDE.md#ai-answers) in the User Guide). Learning Generative AI concepts will help you turn it into a smarter conversational assistant capable of performing web-based tasks.  
 👉 [Introduction to Generative AI](https://www.mygreatlearning.com/academy/premium/master-generative-ai)
 
 ### 👁️ Computer Vision

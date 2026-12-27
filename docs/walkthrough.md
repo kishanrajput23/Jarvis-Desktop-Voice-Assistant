@@ -1,6 +1,6 @@
 # 📌Introduction
 
-<img src="../Images/Cover_pic.jpg" alt="">
+<img src="images/Cover_pic.jpg" alt="">
 
 - A virtual assistant, also called an AI assistant or digital assistant, is an application that understands natural language voice commands and completes tasks for the user. The whole idea is to make life easier by automating things with just your voice. When the project starts, it greets the user based on the time of day. After that it listens to your voice commands and carries them out.
 
@@ -68,61 +68,61 @@ The screenshots below show selected features in the Jarvis window (`python Jarvi
 
 Jarvis greets you by name, based on the time of day.
 
-<img src="../Images/greet.png" alt="Jarvis greeting the user" width="420">
+<img src="images/greet.png" alt="Jarvis greeting the user" width="420">
 
 ### 👉 2. Tell current time & date
 
-<img src="../Images/time-date.png" alt="Jarvis telling the time and date" width="420">
+<img src="images/time-date.png" alt="Jarvis telling the time and date" width="420">
 
 ### 👉 3. Search something on Wikipedia
 
-<img src="../Images/wikipedia.png" alt="Jarvis reading a Wikipedia summary about Alan Turing" width="420">
+<img src="images/wikipedia.png" alt="Jarvis reading a Wikipedia summary about Alan Turing" width="420">
 
 ### 👉 4. Tell the weather
 
-<img src="../Images/weather.png" alt="Jarvis telling the weather in London" width="420">
+<img src="images/weather.png" alt="Jarvis telling the weather in London" width="420">
 
 ### 👉 5. Open any website or app
 
-<img src="../Images/open.png" alt="Jarvis opening YouTube, github.com and the Calculator" width="420">
+<img src="images/open.png" alt="Jarvis opening YouTube, github.com and the Calculator" width="420">
 
 ### 👉 6. Play Music
 
 Plays a random song from your Music folder, or one whose name matches what you said.
 
-<img src="../Images/music.png" alt="Jarvis playing a song" width="420">
+<img src="images/music.png" alt="Jarvis playing a song" width="420">
 
 ### 👉 7. Search anything on Google
 
-<img src="../Images/google-search.png" alt="Jarvis searching Google" width="420">
+<img src="images/google-search.png" alt="Jarvis searching Google" width="420">
 
 ### 👉 8. Remember important notes ("remember that..." / "read my notes" / "forget everything")
 
-<img src="../Images/notes.png" alt="Jarvis remembering two notes and reading them back" width="420">
+<img src="images/notes.png" alt="Jarvis remembering two notes and reading them back" width="420">
 
 ### 👉 9. Timers, reminders and alarms
 
 Jarvis speaks up when they're due. Say "cancel all timers" to cancel them.
 
-<img src="../Images/timers.png" alt="Jarvis setting a timer, a reminder and an alarm" width="420">
+<img src="images/timers.png" alt="Jarvis setting a timer, a reminder and an alarm" width="420">
 
 ### 👉 10. Maths and system information
 
-<img src="../Images/maths-system.png" alt="Jarvis doing maths and reporting battery, CPU and memory" width="420">
+<img src="images/maths-system.png" alt="Jarvis doing maths and reporting battery, CPU and memory" width="420">
 
 ### 👉 11. Take screenshots (saved with a timestamped filename in your Pictures folder)
 
-<img src="../Images/screenshot.png" alt="Jarvis taking a screenshot" width="420">
+<img src="images/screenshot.png" alt="Jarvis taking a screenshot" width="420">
 
 ### 👉 12. Speak your language
 
 Jarvis understands and speaks English, French (`--lang fr`) and Hindi (`--lang hi`).
 
-<img src="../Images/hindi.png" alt="Jarvis answering weather, time and maths questions in Hindi" width="420">
+<img src="images/hindi.png" alt="Jarvis answering weather, time and maths questions in Hindi" width="420">
 
 ### 👉 13. Finally make Assistant offline
 
-<img src="../Images/offline.png" alt="Jarvis going offline" width="420">
+<img src="images/offline.png" alt="Jarvis going offline" width="420">
 
 ### 👉 14. And much more
 
@@ -163,4 +163,4 @@ Say "help" to hear the full list.
 
 - Through this voice assistant, we have automated various everyday tasks such as searching the web, checking the weather, setting reminders, opening websites and apps, playing music, taking notes and taking screenshots, each with a single voice command.
 
-- The wake word, offline speech recognition, AI answers and the graphical window that were once ideas for the future are now built in. See the [Roadmap](../README.md#roadmap) for what's next. Contributions are welcome!
+- The wake word, offline speech recognition, AI answers and the graphical window that were once ideas for the future are now built in. Have an idea for what's next? [Open an issue](https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/issues) — contributions are welcome!

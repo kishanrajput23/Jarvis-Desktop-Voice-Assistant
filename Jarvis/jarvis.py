@@ -1747,7 +1747,7 @@ def main(argv=None) -> int:
     parser.add_argument("--offline", action="store_true", help="recognize speech without the internet (Vosk)")
     parser.add_argument("--debug", action="store_true", help="print debug diagnostics to stderr")
     parser.add_argument("--ai", action=argparse.BooleanOptionalAction, default=None,
-                        help="answer unknown questions with an AI model (see README)")
+                        help="answer unknown questions with an AI model (see docs/GUIDE.md)")
     args = parser.parse_args(argv)
 
     if args.debug:
@@ -1765,7 +1765,7 @@ def main(argv=None) -> int:
         print(exc)
         return 1
     except AttributeError as exc:  # raised by SpeechRecognition when PyAudio is missing
-        print(f"Microphone support is unavailable: {exc}\nInstall PyAudio (see README) or run with --text.")
+        print(f"Microphone support is unavailable: {exc}\nInstall PyAudio (see docs/GUIDE.md) or run with --text.")
         return 1
     except OSError as exc:
         print(f"No microphone found: {exc}\nConnect a microphone or run with --text.")

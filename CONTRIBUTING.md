@@ -6,7 +6,7 @@ Thanks for your interest in improving Jarvis! This project is popular with begin
 
 - **Bugs:** open an issue using the *Bug report* template and include your OS, Python version and the full error message.
 - **New features or big changes:** open an issue using the *Feature request* template first, so we can discuss it before you spend time coding.
-- **Questions or help running the project:** check the [Troubleshooting](README.md#troubleshooting) section first.
+- **Questions or help running the project:** check the [Troubleshooting](docs/GUIDE.md#troubleshooting) section of the User Guide first.
 
 Please don't open issues or PRs that are unrelated to this project (for example, your own college project or test PRs). They will be closed.
 
@@ -36,8 +36,10 @@ Your settings and notes live in `~/.jarvis`. Set `JARVIS_HOME` to another folder
 | [`Jarvis/jarvis.py`](Jarvis/jarvis.py) | The assistant: listening, command matching and every command |
 | [`Jarvis/jarvis_strings.py`](Jarvis/jarvis_strings.py) | Everything Jarvis says, in English, French and Hindi |
 | [`Jarvis/jarvis_gui.py`](Jarvis/jarvis_gui.py) | The `--gui` window |
+| [`Jarvis/jarvis_app.py`](Jarvis/jarvis_app.py) | Desktop app entry point: opens the window by default |
 | [`Jarvis/ai_services.py`](Jarvis/ai_services.py) | OpenAI-compatible AI API requests |
 | [`Jarvis/google_services.py`](Jarvis/google_services.py) | Optional read-only Google Calendar and Gmail access |
+| [`packaging/`](packaging) | PyInstaller and Inno Setup recipes for the Windows and macOS installers |
 | [`tests/`](tests) | Assistant and service tests (mocks avoid microphone, network, and Google credentials) |
 
 ## Adding a new command
@@ -47,15 +49,15 @@ Your settings and notes live in `~/.jarvis`. Set `JARVIS_HOME` to another folder
    after the trigger phrase. When several phrases match, the longest one wins.
 2. Put anything Jarvis says in `STRINGS` in `Jarvis/jarvis_strings.py` (in all three languages) instead of
    hard-coding it, and add a `help_<name>` entry so the command is listed by "help".
-3. Add a test case to [`tests/test_jarvis.py`](tests/test_jarvis.py) and update the feature table in the [README](README.md).
+3. Add a test case to [`tests/test_jarvis.py`](tests/test_jarvis.py) and add the command to the [User Guide](docs/GUIDE.md#commands).
 
-The [README](README.md#add-your-own-command) has a complete example.
+The [User Guide](docs/GUIDE.md#add-your-own-command) has a complete example.
 
 ## Before opening a pull request
 
 ```bash
 ruff check .
-pytest --cov=jarvis --cov=jarvis_gui --cov=ai_services --cov=google_services --cov-report=term-missing
+pytest --cov=jarvis --cov=jarvis_gui --cov=jarvis_app --cov=ai_services --cov=google_services --cov-report=term-missing
 ```
 
 - Keep pull requests focused on one change.
@@ -68,4 +70,16 @@ pytest --cov=jarvis --cov=jarvis_gui --cov=ai_services --cov=google_services --c
 1. Bump `version` in `pyproject.toml` and commit it to `main`.
 2. Push a tag `vX.Y.Z` and publish a GitHub release from it, titled `Jarvis vX.Y.Z`.
 3. The [release workflow](.github/workflows/release.yml) checks that the tag matches `pyproject.toml`, then attaches
-   the wheel (`.whl`) and source archive (`.tar.gz`) to the release.
+   the wheel (`.whl`), the source archive (`.tar.gz`), the Windows installer (`Jarvis-Setup-vX.Y.Z.exe`) and the
+   macOS disk image (`Jarvis-vX.Y.Z-macOS.dmg`) to the release.
+
+To test-build the installers without releasing, open **Actions → Release package → Run workflow**; the files are
+saved as workflow artifacts. To build the app on your own computer:
+
+```bash
+pip install -r requirements.txt pyinstaller
+pyinstaller --noconfirm packaging/jarvis.spec   # creates dist/Jarvis (Windows) or dist/Jarvis.app (macOS)
+```
+
+On Windows, [Inno Setup](https://jrsoftware.org/isinfo.php) then turns it into an installer:
+`ISCC /DAppVersion=X.Y.Z packaging\windows\jarvis.iss`.

@@ -21,3 +21,7 @@ You can expect an initial response within a week.
   consent uses Google's broad read-only `gmail.readonly` scope, although Jarvis requests sender and subject
   metadata only. Treat the token files and downloaded OAuth client file as secrets; never commit or share them.
 - App commands in `config.json` are run by your system shell, so only add commands you trust there.
+- Download the Windows and macOS installers only from this repository's
+  [Releases page](https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/releases). They are built by the
+  public [release workflow](.github/workflows/release.yml) but are not code-signed yet, so your system will warn you
+  before the first launch.
