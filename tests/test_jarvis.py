@@ -577,7 +577,7 @@ def test_open_website(query, website):
      "919876543210", "नमस्ते"),
 ])
 def test_whatsapp_opens_confirmed_draft_in_supported_languages(lang, query, phone, message):
-    assistant = make_assistant(["yes"], lang=lang)
+    assistant = make_assistant([jarvis.YES_WORDS[lang][0]], lang=lang)
     with mock.patch.object(jarvis.webbrowser, "open", return_value=True) as browser:
         assistant.handle(query)
 
@@ -610,7 +610,7 @@ def test_whatsapp_rejects_invalid_phone_before_confirmation():
     ("hi", "टेलीग्राम संदेश @jarvis_user को नमस्ते भेजो", "jarvis_user", "नमस्ते"),
 ])
 def test_telegram_opens_confirmed_draft_in_supported_languages(lang, query, username, message):
-    assistant = make_assistant(["yes"], lang=lang)
+    assistant = make_assistant([jarvis.YES_WORDS[lang][0]], lang=lang)
     with mock.patch.object(jarvis.webbrowser, "open", return_value=True) as browser:
         assistant.handle(query)
 
