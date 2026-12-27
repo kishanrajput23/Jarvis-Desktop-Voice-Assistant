@@ -1,10 +1,14 @@
 name: Release package
 
-# Runs when a release is published on GitHub and attaches the installable wheel and source
-# distribution, so users can `pip install` a release without cloning the repository.
+# Runs when a release is published on GitHub and attaches:
+#   - the wheel and source distribution, so users can `pip install` a release without cloning it
+#   - a Windows installer (.exe) and a macOS disk image (.dmg) for people who don't use Python
+# It can also be started by hand ("Run workflow") to test-build everything; the files are then kept as
+# workflow artifacts instead of being attached to a release.
 on:
   release:
     types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -20,6 +24,7 @@ jobs:
           python-version: "3.13"
 
       - name: Check pyproject version matches the tag
+        if: github.event_name == 'release'
         run: |
           v=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "pyproject.toml version v$v does not match tag $GITHUB_REF_NAME"; exit 1; }
@@ -29,7 +34,98 @@ jobs:
           python -m pip install --upgrade pip build
           python -m build
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-package
+          path: dist/*
+
       - name: Attach packages to the release
+        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+
+  installers:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Read version
+        run: |
+          v=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          if [ "$GITHUB_EVENT_NAME" = "release" ] && [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "pyproject.toml version v$v does not match tag $GITHUB_REF_NAME"; exit 1
+          fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+
+      - name: Install PortAudio on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew list --versions portaudio || brew install portaudio
+          echo "CPPFLAGS=-I$(brew --prefix portaudio)/include" >> "$GITHUB_ENV"
+          echo "LDFLAGS=-L$(brew --prefix portaudio)/lib" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt "pyinstaller>=6.10,<7"
+
+      - name: Build the app
+        run: pyinstaller --noconfirm packaging/jarvis.spec
+
+      - name: Check the Windows app starts
+        if: runner.os == 'Windows'
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\Jarvis\Jarvis.exe -ArgumentList '--help' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Jarvis.exe --help exited with $($p.ExitCode)" }
+
+      - name: Check the macOS app starts
+        if: runner.os == 'macOS'
+        timeout-minutes: 3
+        run: dist/Jarvis.app/Contents/MacOS/Jarvis --help
+
+      - name: Build the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y
+            $iscc = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" | Select-Object -First 1
+          }
+          & $iscc.FullName "/DAppVersion=$env:VERSION" packaging\windows\jarvis.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
+          "INSTALLER=dist/Jarvis-Setup-v$env:VERSION.exe" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build the macOS disk image
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p dmg
+          cp -R dist/Jarvis.app dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Jarvis" -srcfolder dmg -ov -format UDZO "dist/Jarvis-v$VERSION-macOS.dmg"
+          echo "INSTALLER=dist/Jarvis-v$VERSION-macOS.dmg" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ runner.os }}
+          path: ${{ env.INSTALLER }}
+
+      - name: Attach the installer to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" "$INSTALLER" --clobber

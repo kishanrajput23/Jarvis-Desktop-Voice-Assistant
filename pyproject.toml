@@ -46,13 +46,16 @@ dev = ["pytest", "pytest-cov", "ruff"]
 [project.scripts]
 jarvis = "jarvis:main"
 
+[project.gui-scripts]
+jarvis-gui = "jarvis_app:main"
+
 [project.urls]
 Homepage = "https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant"
 Issues = "https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/issues"
 
 [tool.setuptools]
 package-dir = { "" = "Jarvis" }
-py-modules = ["jarvis", "jarvis_strings", "jarvis_gui", "ai_services", "google_services"]
+py-modules = ["jarvis", "jarvis_strings", "jarvis_gui", "jarvis_app", "ai_services", "google_services"]
 
 [tool.ruff]
 line-length = 120

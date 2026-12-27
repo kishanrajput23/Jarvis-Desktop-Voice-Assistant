@@ -37,7 +37,7 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Test
-        run: pytest --cov=jarvis --cov=jarvis_gui --cov=ai_services --cov=google_services --cov-report=term-missing
+        run: pytest --cov=jarvis --cov=jarvis_gui --cov=jarvis_app --cov=ai_services --cov=google_services --cov-report=term-missing
       - name: Check the package installs and starts
         run: |
           pip install .
