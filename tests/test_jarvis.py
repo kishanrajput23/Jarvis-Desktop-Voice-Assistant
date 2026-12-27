@@ -12,6 +12,25 @@ import pyperclip
     ("what time is it", "en", ("time", "is it")),
     ("sometimes i wonder", "en", (None, "")),
     ("search google for how to shutdown linux", "en", ("google_search", "how to shutdown linux")),
+    ("send a WhatsApp message to +15551234567 saying hello", "en",
+     ("whatsapp_message", "to +15551234567 saying hello")),
+    ("envoie un message WhatsApp à +33612345678 en disant bonjour", "fr",
+     ("whatsapp_message", "à +33612345678 en disant bonjour")),
+    ("व्हाट्सएप संदेश +919876543210 को नमस्ते भेजो", "hi",
+     ("whatsapp_message", "+919876543210 को नमस्ते भेजो")),
+    ("send a Telegram message to @jarvis_user saying hello", "en",
+     ("telegram_message", "to @jarvis_user saying hello")),
+    ("envoie un message Telegram à @jarvis_user en disant bonjour", "fr",
+     ("telegram_message", "à @jarvis_user en disant bonjour")),
+    ("टेलीग्राम संदेश @jarvis_user को नमस्ते भेजो", "hi",
+     ("telegram_message", "@jarvis_user को नमस्ते भेजो")),
+    ("run routine morning", "en", ("run_routine", "morning")),
+    ("lance la routine matin", "fr", ("run_routine", "matin")),
+    ("रूटीन सुबह", "hi", ("run_routine", "सुबह")),
+    ("ask ai to run a routine to start my day", "en", ("ai_run_routine", "to start my day")),
+    ("demande à l'ia de choisir une routine pour ma matinée", "fr",
+     ("ai_run_routine", "pour ma matinée")),
+    ("एआई से रूटीन चुनो सुबह की शुरुआत", "hi", ("ai_run_routine", "सुबह की शुरुआत")),
     ("play music believer", "en", ("play_music", "believer")),
     ("open youtube", "en", ("open", "youtube")),
     ("open github dot com", "en", ("open", "github dot com")),
@@ -547,6 +566,161 @@ def test_open_website(query, website):
     with mock.patch.object(jarvis.webbrowser, "open") as browser:
         assistant.handle(query)
     browser.assert_called_once_with(website)
+
+
+@pytest.mark.parametrize("lang, query, phone, message", [
+    ("en", "send a WhatsApp message to +1 (555) 123-4567 saying Hello, Jarvis!",
+     "15551234567", "Hello, Jarvis!"),
+    ("fr", "envoie un message WhatsApp à +33 6 12 34 56 78 en disant Bonjour",
+     "33612345678", "Bonjour"),
+    ("hi", "व्हाट्सएप संदेश +91 98765 43210 को नमस्ते भेजो",
+     "919876543210", "नमस्ते"),
+])
+def test_whatsapp_opens_confirmed_draft_in_supported_languages(lang, query, phone, message):
+    assistant = make_assistant(["yes"], lang=lang)
+    with mock.patch.object(jarvis.webbrowser, "open", return_value=True) as browser:
+        assistant.handle(query)
+
+    browser.assert_called_once_with(f"https://wa.me/{phone}?text={jarvis.quote_plus(message)}")
+    assert spoken(assistant)[0] == jarvis.STRINGS[lang]["confirm_whatsapp"].format(phone, message)
+    assert spoken(assistant)[-1] == jarvis.STRINGS[lang]["message_draft_ready"]
+
+
+def test_whatsapp_refusal_does_not_open_draft():
+    assistant = make_assistant(["no"])
+    with mock.patch.object(jarvis.webbrowser, "open") as browser:
+        assistant.handle("send a WhatsApp message to +15551234567 saying hello")
+
+    browser.assert_not_called()
+    assert spoken(assistant)[-1] == jarvis.STRINGS["en"]["cancelled"]
+
+
+def test_whatsapp_rejects_invalid_phone_before_confirmation():
+    assistant = make_assistant(["yes"])
+    with mock.patch.object(jarvis.webbrowser, "open") as browser:
+        assistant.handle("send a WhatsApp message to +123 saying hello")
+
+    browser.assert_not_called()
+    assert spoken(assistant) == [jarvis.STRINGS["en"]["whatsapp_invalid"]]
+
+
+@pytest.mark.parametrize("lang, query, username, message", [
+    ("en", "send a Telegram message to @jarvis_user saying hello", "jarvis_user", "hello"),
+    ("fr", "envoie un message Telegram à @jarvis_user en disant bonjour", "jarvis_user", "bonjour"),
+    ("hi", "टेलीग्राम संदेश @jarvis_user को नमस्ते भेजो", "jarvis_user", "नमस्ते"),
+])
+def test_telegram_opens_confirmed_draft_in_supported_languages(lang, query, username, message):
+    assistant = make_assistant(["yes"], lang=lang)
+    with mock.patch.object(jarvis.webbrowser, "open", return_value=True) as browser:
+        assistant.handle(query)
+
+    browser.assert_called_once_with(f"https://t.me/{username}?text={jarvis.quote_plus(message)}")
+    assert spoken(assistant)[0] == jarvis.STRINGS[lang]["confirm_telegram"].format(username, message)
+    assert spoken(assistant)[-1] == jarvis.STRINGS[lang]["message_draft_ready"]
+
+
+def test_routine_runs_only_supported_steps_after_confirmation():
+    assistant = make_assistant(["yes"], routines={"morning": ["time", "tell me a joke"]})
+    with mock.patch.object(jarvis.pyjokes, "get_joke", return_value="A safe joke."):
+        assistant.handle("run routine morning")
+
+    assert spoken(assistant)[0] == jarvis.STRINGS["en"]["confirm_routine"].format(
+        "morning", "time, tell me a joke"
+    )
+    assert "The current time is" in spoken(assistant)[1]
+    assert spoken(assistant)[2] == "A safe joke."
+
+
+def test_routine_name_matching_is_case_insensitive():
+    assistant = make_assistant(["yes"], routines={"Morning": ["time"]})
+    assistant.handle("run routine morning")
+
+    assert "The current time is" in spoken(assistant)[1]
+
+
+def test_routine_refusal_does_not_run_steps():
+    assistant = make_assistant(["no"], routines={"morning": ["time"]})
+    assistant.handle("run routine morning")
+
+    assert spoken(assistant) == [
+        jarvis.STRINGS["en"]["confirm_routine"].format("morning", "time"),
+        jarvis.STRINGS["en"]["cancelled"],
+    ]
+
+
+def test_routine_rejects_unapproved_steps_before_confirmation():
+    assistant = make_assistant(["yes"], routines={"unsafe": ["shutdown"]})
+    assistant.handle("run routine unsafe")
+
+    assert spoken(assistant) == [jarvis.STRINGS["en"]["routine_invalid"]]
+    assistant.listen.assert_not_called()
+
+
+def test_ai_can_only_select_a_configured_safe_routine_and_still_requires_confirmation():
+    assistant = make_assistant(
+        ["yes"],
+        ai={"enabled": True, "base_url": "https://api.example.com/v1", "model": "m"},
+        routines={"morning": ["time"]},
+    )
+    with mock.patch.object(assistant, "_ai_chat_completion", return_value="morning") as select_routine:
+        assistant.handle("ask ai to run a routine to start my day")
+
+    assert select_routine.call_args.kwargs == {"temperature": 0}
+    assert select_routine.call_args.args[0][1]["content"] == "to start my day"
+    assert spoken(assistant)[0] == jarvis.STRINGS["en"]["confirm_routine"].format("morning", "time")
+    assert "The current time is" in spoken(assistant)[1]
+
+
+def test_ai_routine_selection_rejects_unlisted_output():
+    assistant = make_assistant(
+        [],
+        ai={"enabled": True, "base_url": "https://api.example.com/v1", "model": "m"},
+        routines={"morning": ["time"]},
+    )
+    with mock.patch.object(assistant, "_ai_chat_completion", return_value="shutdown"):
+        assistant.handle("ask ai to run a routine to start my day")
+
+    assert spoken(assistant) == [jarvis.STRINGS["en"]["no_matching_routine"]]
+    assistant.listen.assert_not_called()
+
+
+def test_ai_routine_selection_requires_ai_to_be_enabled():
+    assistant = make_assistant([], routines={"morning": ["time"]})
+    with mock.patch.object(assistant, "_ai_chat_completion") as select_routine:
+        assistant.handle("ask ai to run a routine to start my day")
+
+    select_routine.assert_not_called()
+    assert spoken(assistant) == [jarvis.STRINGS["en"]["ai_actions_disabled"]]
+
+
+@pytest.mark.parametrize("query, service_name, confirm_key", [
+    ("calendar events", "calendar_events", "confirm_calendar"),
+    ("unread email", "unread_emails", "confirm_email"),
+])
+def test_google_reads_require_confirmation(query, service_name, confirm_key):
+    assistant = make_assistant(["no"])
+    with mock.patch.object(jarvis.google_services, service_name) as service:
+        assistant.handle(query)
+
+    service.assert_not_called()
+    assert spoken(assistant) == [
+        jarvis.STRINGS["en"][confirm_key],
+        jarvis.STRINGS["en"]["cancelled"],
+    ]
+
+
+def test_calendar_events_are_read_after_confirmation():
+    assistant = make_assistant(["yes"])
+    with mock.patch.object(jarvis.google_services, "calendar_events", return_value=[
+        ("Planning", "Friday, 10:00 AM")
+    ]) as calendar_events:
+        assistant.handle("upcoming events")
+
+    calendar_events.assert_called_once()
+    assert spoken(assistant) == [
+        jarvis.STRINGS["en"]["confirm_calendar"],
+        jarvis.STRINGS["en"]["calendar_events"].format("Planning at Friday, 10:00 AM"),
+    ]
 
 
 def test_open_app_uses_configured_command():
@@ -1137,7 +1311,7 @@ def test_ai_answers_unknown_questions(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     reply = fake_response({"choices": [{"message": {"content": "**Paris** is the capital of France."}}]})
     assistant = make_assistant([], ai={"enabled": True, "base_url": "https://api.example.com/v1/", "model": "m"})
-    with mock.patch.object(jarvis.requests, "post", return_value=reply) as post:
+    with mock.patch.object(jarvis.ai_services.requests, "post", return_value=reply) as post:
         assistant.handle("which is the capital of france")
         assistant.handle("and of italy")
     assert post.call_args.args[0] == "https://api.example.com/v1/chat/completions"
@@ -1150,7 +1324,11 @@ def test_ai_answers_unknown_questions(monkeypatch):
 
 def test_ai_failure_is_reported():
     assistant = make_assistant([], ai={"enabled": True, "base_url": "http://localhost:1/v1", "model": "m"})
-    with mock.patch.object(jarvis.requests, "post", side_effect=jarvis.requests.exceptions.ConnectionError):
+    with mock.patch.object(
+        jarvis.ai_services.requests,
+        "post",
+        side_effect=jarvis.ai_services.requests.exceptions.ConnectionError,
+    ):
         assistant.handle("which is the capital of france")
     assert spoken(assistant) == [jarvis.STRINGS["en"]["ai_failed"]]
 

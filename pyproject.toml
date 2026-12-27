@@ -33,7 +33,14 @@ dependencies = [
 [project.optional-dependencies]
 wakeword = ["openwakeword>=0.6", "numpy"]
 offline = ["vosk>=0.3.45"]
-all = ["openwakeword>=0.6", "numpy", "vosk>=0.3.45"]
+all = [
+    "openwakeword>=0.6",
+    "numpy",
+    "vosk>=0.3.45",
+    "google-api-python-client>=2.0",
+    "google-auth-oauthlib>=1.0",
+]
+google = ["google-api-python-client>=2.0", "google-auth-oauthlib>=1.0"]
 dev = ["pytest", "pytest-cov", "ruff", "pre-commit>=3,<5"]
 
 [project.scripts]
@@ -45,7 +52,7 @@ Issues = "https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/issue
 
 [tool.setuptools]
 package-dir = { "" = "Jarvis" }
-py-modules = ["jarvis", "jarvis_strings", "jarvis_gui"]
+py-modules = ["jarvis", "jarvis_strings", "jarvis_gui", "ai_services", "google_services"]
 
 [tool.ruff]
 line-length = 120

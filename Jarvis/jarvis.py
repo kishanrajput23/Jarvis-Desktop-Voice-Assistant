@@ -40,6 +40,8 @@ import pyperclip
 import pyttsx3
 import requests
 import speech_recognition as sr
+import ai_services
+import google_services
 
 from jarvis_strings import (
     AM_WORDS,
@@ -73,6 +75,7 @@ AUDIO_EXTENSIONS = {".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".wma"}
 VERB_FINAL_LANGS = {"hi"}
 # Letters that count as part of a word when matching phrases (\w misses Devanagari vowel signs).
 WORD_CHAR = r"[\w\u0900-\u097F]"
+ROUTINE_SAFE_COMMANDS = {"time", "date", "joke", "battery", "system_info"}
 
 
 def configure_debug() -> None:
@@ -96,6 +99,7 @@ DEFAULT_CONFIG = {
     "apps": {},
     "paths": {},
     "ai": {"enabled": False, "base_url": "http://localhost:11434/v1", "model": "llama3.2"},
+    "routines": {},
 }
 
 DEFAULT_WEBSITES = {
@@ -1118,24 +1122,20 @@ class Jarvis:
 
     def ask_ai(self, question: str) -> None:
         """Answer a free-form question with any OpenAI-compatible chat API (Ollama, OpenAI, LM Studio...)."""
-        settings = self.config["ai"]
-        api_key = os.environ.get("JARVIS_AI_API_KEY") or os.environ.get("OPENAI_API_KEY")
-        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         language = {"en": "English", "fr": "French", "hi": "Hindi"}[self.lang]
         system = (f"You are {self.name}, a friendly desktop voice assistant. Answer in {language} in at most three "
                   "short sentences of plain text, without markdown, because your answer will be read aloud.")
         messages = [{"role": "system", "content": system}, *self.ai_history[-6:], {"role": "user", "content": question}]
-        try:
-            response = requests.post(settings["base_url"].rstrip("/") + "/chat/completions", headers=headers,
-                                     json={"model": settings["model"], "messages": messages}, timeout=60)
-            response.raise_for_status()
-            answer = response.json()["choices"][0]["message"]["content"].strip()
-        except (requests.exceptions.RequestException, KeyError, IndexError, ValueError):
+        answer = self._ai_chat_completion(messages)
+        if answer is None:
             self.say(self.t("ai_failed"))
             return
         answer = re.sub(r"[*#`_]+", "", answer)
         self.ai_history += [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
         self.say(answer)
+
+    def _ai_chat_completion(self, messages, **options) -> str | None:
+        return ai_services.chat_completion(self.config["ai"], messages, **options)
 
     # ---- Commands: each receives the full query and the rest of the sentence after the trigger phrase ----
     # When two phrases match, the longest one wins, so be as specific as you like.
@@ -1208,6 +1208,163 @@ class Jarvis:
             return
         self.say(self.t("searching", topic))
         webbrowser.open("https://www.google.com/search?q=" + quote_plus(topic))
+
+    @command(en=["calendar events", "upcoming events", "what's on my calendar"],
+             fr=["événements du calendrier", "mon calendrier"], hi=["कैलेंडर के कार्यक्रम", "कैलेंडर"])
+    def cmd_calendar_events(self, query, rest):
+        if not self.confirm("confirm_calendar"):
+            self.say(self.t("cancelled"))
+            return
+        try:
+            events = google_services.calendar_events(data_dir())
+        except google_services.GoogleIntegrationError as exc:
+            LOGGER.debug("Google Calendar lookup failed (%s)", type(exc).__name__)
+            self.say(self.t("google_failed"))
+            return
+        if not events:
+            self.say(self.t("no_calendar_events"))
+            return
+        summary = "; ".join(f"{title} at {when}" for title, when in events)
+        self.say(self.t("calendar_events", summary))
+
+    @command(en=["unread email", "unread emails", "check my email"],
+             fr=["courriels non lus", "e-mails non lus"], hi=["अपठित ईमेल"])
+    def cmd_unread_email(self, query, rest):
+        if not self.confirm("confirm_email"):
+            self.say(self.t("cancelled"))
+            return
+        try:
+            emails = google_services.unread_emails(data_dir())
+        except google_services.GoogleIntegrationError as exc:
+            LOGGER.debug("Google Gmail lookup failed (%s)", type(exc).__name__)
+            self.say(self.t("google_failed"))
+            return
+        if not emails:
+            self.say(self.t("no_unread_email"))
+            return
+        summary = "; ".join(f"{sender}: {subject}" for sender, subject in emails)
+        self.say(self.t("unread_email", summary))
+
+    @command(en=["send a WhatsApp message"], fr=["envoie un message WhatsApp"], hi=["व्हाट्सएप संदेश"])
+    def cmd_whatsapp_message(self, query, rest):
+        patterns = {
+            "en": r"to\s+(?P<phone>\+\d[\d ().-]{6,20})\s+saying\s+(?P<message>.+)",
+            "fr": r"à\s+(?P<phone>\+\d[\d ().-]{6,20})\s+en disant\s+(?P<message>.+)",
+            "hi": r"(?P<phone>\+\d[\d ().-]{6,20})\s+को\s+(?P<message>.+?)\s+भेजो",
+        }
+        match = re.fullmatch(patterns[self.lang], rest.strip(), flags=re.IGNORECASE)
+        if not match:
+            self.say(self.t("whatsapp_invalid"))
+            return
+        phone = re.sub(r"\D", "", match["phone"])
+        message = match["message"].strip()
+        if not 8 <= len(phone) <= 15 or not 1 <= len(message) <= 500:
+            self.say(self.t("whatsapp_invalid"))
+            return
+        if not self.confirm("confirm_whatsapp", phone, message):
+            self.say(self.t("cancelled"))
+            return
+        url = f"https://wa.me/{phone}?text={quote_plus(message)}"
+        self._open_message_draft(url)
+
+    @command(en=["send a Telegram message"], fr=["envoie un message Telegram"], hi=["टेलीग्राम संदेश"])
+    def cmd_telegram_message(self, query, rest):
+        patterns = {
+            "en": r"to\s+@?(?P<username>[a-zA-Z0-9_]{5,32})\s+saying\s+(?P<message>.+)",
+            "fr": r"à\s+@?(?P<username>[a-zA-Z0-9_]{5,32})\s+en disant\s+(?P<message>.+)",
+            "hi": r"@?(?P<username>[a-zA-Z0-9_]{5,32})\s+को\s+(?P<message>.+?)\s+भेजो",
+        }
+        match = re.fullmatch(patterns[self.lang], rest.strip(), flags=re.IGNORECASE)
+        if not match:
+            self.say(self.t("telegram_invalid"))
+            return
+        username = match["username"]
+        message = match["message"].strip()
+        if not 1 <= len(message) <= 500:
+            self.say(self.t("telegram_invalid"))
+            return
+        if not self.confirm("confirm_telegram", username, message):
+            self.say(self.t("cancelled"))
+            return
+        url = f"https://t.me/{username}?text={quote_plus(message)}"
+        self._open_message_draft(url)
+
+    def _open_message_draft(self, url):
+        try:
+            opened = webbrowser.open(url)
+        except (OSError, webbrowser.Error):
+            opened = False
+        self.say(self.t("message_draft_ready") if opened else self.t("message_draft_failed"))
+
+    def _routine_steps(self, routine_name: str) -> list[str] | None:
+        routines = self.config.get("routines")
+        if not isinstance(routines, dict) or not routine_name:
+            return None
+        matching_names = [
+            name for name in routines
+            if isinstance(name, str) and name.casefold() == routine_name.casefold()
+        ]
+        if len(matching_names) != 1:
+            return None
+        steps = routines[matching_names[0]]
+        if not isinstance(steps, list) or not 1 <= len(steps) <= 5:
+            return None
+
+        normalized = []
+        for step in steps:
+            if not isinstance(step, str) or not step.strip() or len(step) > 100:
+                return None
+            step = step.strip().lower()
+            command_name, _ = find_command(step, self.lang)
+            if command_name not in ROUTINE_SAFE_COMMANDS:
+                return None
+            normalized.append(step)
+        return normalized
+
+    @command(en=["run routine"], fr=["lance la routine"], hi=["रूटीन"])
+    def cmd_run_routine(self, query, rest):
+        routine_name = strip_fillers(rest, self.lang).lower()
+        steps = self._routine_steps(routine_name)
+        if steps is None:
+            self.say(self.t("routine_invalid"))
+            return
+
+        if not self.confirm("confirm_routine", routine_name, ", ".join(steps)):
+            self.say(self.t("cancelled"))
+            return
+        for step in steps:
+            self.handle(step)
+
+    @command(en=["ask ai to run a routine", "find a routine for"],
+             fr=["demande à l'ia de choisir une routine"], hi=["एआई से रूटीन चुनो"])
+    def cmd_ai_run_routine(self, query, rest):
+        if not self.ai_enabled:
+            self.say(self.t("ai_actions_disabled"))
+            return
+        routines = self.config.get("routines")
+        names = [
+            name for name in routines
+            if isinstance(name, str) and self._routine_steps(name.lower()) is not None
+        ] if isinstance(routines, dict) else []
+        if not names:
+            self.say(self.t("no_safe_routines"))
+            return
+
+        system = ("Choose the one configured read-only routine that best fits the user's intent. "
+                  "Return only its exact name from this JSON list, or NONE. Never return commands or code. "
+                  f"Configured routines: {json.dumps(names, ensure_ascii=True)}")
+        answer = self._ai_chat_completion([
+            {"role": "system", "content": system},
+            {"role": "user", "content": rest.strip()},
+        ], temperature=0)
+        if answer is None:
+            self.say(self.t("ai_failed"))
+            return
+        routine_name = next((name for name in names if answer and answer.casefold() == name.casefold()), None)
+        if routine_name is None:
+            self.say(self.t("no_matching_routine"))
+            return
+        self.cmd_run_routine(query, routine_name)
 
     @command(en=["open", "launch", "start"], fr=["ouvre", "lance", "démarre"], hi=["खोलो", "चालू करो", "शुरू करो"])
     def cmd_open(self, query, rest):

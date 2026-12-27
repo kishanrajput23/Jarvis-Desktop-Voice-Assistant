@@ -10,6 +10,8 @@ __pycache__/
 .coverage.*
 htmlcov/
 .env
+google-*-token.json
+client_secret*.json
 build/
 dist/
 *.egg-info/
