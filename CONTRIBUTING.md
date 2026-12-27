@@ -20,13 +20,6 @@ python -m venv .venv
 pip install -r requirements.txt pytest pytest-cov ruff
 ```
 
-Optionally install the pre-commit hook to run Ruff before each commit:
-
-```bash
-pip install "pre-commit>=3,<5"
-pre-commit install
-```
-
 Jarvis needs Python 3.10 or newer. You can try your changes without a microphone, in the terminal or in the window:
 
 ```bash

@@ -41,7 +41,7 @@ all = [
     "google-auth-oauthlib>=1.0",
 ]
 google = ["google-api-python-client>=2.0", "google-auth-oauthlib>=1.0"]
-dev = ["pytest", "pytest-cov", "ruff", "pre-commit>=3,<5"]
+dev = ["pytest", "pytest-cov", "ruff"]
 
 [project.scripts]
 jarvis = "jarvis:main"
