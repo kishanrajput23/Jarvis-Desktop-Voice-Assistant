@@ -23,7 +23,7 @@ pip install -r requirements.txt pytest pytest-cov ruff
 Optionally install the pre-commit hook to run Ruff before each commit:
 
 ```bash
-pip install "pre-commit>=3,<4"
+pip install "pre-commit>=3,<5"
 pre-commit install
 ```
 
@@ -43,7 +43,9 @@ Your settings and notes live in `~/.jarvis`. Set `JARVIS_HOME` to another folder
 | [`Jarvis/jarvis.py`](Jarvis/jarvis.py) | The assistant: listening, command matching and every command |
 | [`Jarvis/jarvis_strings.py`](Jarvis/jarvis_strings.py) | Everything Jarvis says, in English, French and Hindi |
 | [`Jarvis/jarvis_gui.py`](Jarvis/jarvis_gui.py) | The `--gui` window |
-| [`tests/test_jarvis.py`](tests/test_jarvis.py) | Tests (no microphone or internet needed) |
+| [`Jarvis/ai_services.py`](Jarvis/ai_services.py) | OpenAI-compatible AI API requests |
+| [`Jarvis/google_services.py`](Jarvis/google_services.py) | Optional read-only Google Calendar and Gmail access |
+| [`tests/`](tests) | Assistant and service tests (mocks avoid microphone, network, and Google credentials) |
 
 ## Adding a new command
 
@@ -60,9 +62,17 @@ The [README](README.md#add-your-own-command) has a complete example.
 
 ```bash
 ruff check .
-pytest --cov=jarvis --cov=jarvis_gui --cov-report=term-missing
+pytest --cov=jarvis --cov=jarvis_gui --cov=ai_services --cov=google_services --cov-report=term-missing
 ```
 
 - Keep pull requests focused on one change.
 - Describe what you changed and how you tested it (the PR template will guide you).
-- Never commit API keys, personal files or your virtual environment.
+- Never commit API keys, OAuth client/token files, personal files or your virtual environment.
+- CI runs the lint and test suite for pull requests on Windows, macOS and Linux with Python 3.10 and 3.13.
+
+## Releasing (maintainers)
+
+1. Bump `version` in `pyproject.toml` and commit it to `main`.
+2. Push a tag `vX.Y.Z` and publish a GitHub release from it, titled `Jarvis vX.Y.Z`.
+3. The [release workflow](.github/workflows/release.yml) checks that the tag matches `pyproject.toml`, then attaches
+   the wheel (`.whl`) and source archive (`.tar.gz`) to the release.

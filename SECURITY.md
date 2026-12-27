@@ -17,4 +17,7 @@ You can expect an initial response within a week.
 - Jarvis stores your settings and notes in `~/.jarvis` (or the folder in `$JARVIS_HOME`) on your own computer.
 - AI API keys are read from the `JARVIS_AI_API_KEY` or `OPENAI_API_KEY` environment variable and are never saved to
   `config.json`. Don't paste keys into issues, pull requests or screenshots.
+- The optional Google integration stores OAuth access and refresh tokens in `~/.jarvis` (or `$JARVIS_HOME`). Gmail
+  consent uses Google's broad read-only `gmail.readonly` scope, although Jarvis requests sender and subject
+  metadata only. Treat the token files and downloaded OAuth client file as secrets; never commit or share them.
 - App commands in `config.json` are run by your system shell, so only add commands you trust there.

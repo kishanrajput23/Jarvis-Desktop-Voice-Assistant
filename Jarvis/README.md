@@ -48,6 +48,10 @@
 - A library of one-line programming jokes.
 - Used when you ask Jarvis to tell you a joke.
 
+### 🔸Google API client and Google Auth (optional)
+- Used for read-only Calendar and Gmail access after OAuth setup and user confirmation.
+- Gmail readout fetches unread message sender and subject metadata only.
+
 ### 🔸Tkinter
 - Python's built-in library for making windows with buttons and text boxes.
 - Used for the graphical window you get with `--gui`.
@@ -58,7 +62,7 @@
 
 # 📌Features 
 
-All screenshots below are from the Jarvis window (`python Jarvis/jarvis.py --gui`). Everything shown also works by voice and in the terminal.
+The screenshots below show selected features in the Jarvis window (`python Jarvis/jarvis.py --gui`). The commands described also work by voice and in the terminal unless noted.
 
 ### 👉 1. Greet the user
 
@@ -125,6 +129,10 @@ Jarvis understands and speaks English, French (`--lang fr`) and Hindi (`--lang h
 - **Volume:** "Volume up", "Volume down", "Mute"
 - **Personal touch:** "Call me Tony", "Change your name"
 - **AI answers:** with `--ai`, anything else is answered by an AI model
+- **AI-selected routines:** AI can choose only a configured read-only routine; Jarvis validates it and asks before running it
+- **Google Calendar and Gmail:** optional OAuth; after confirmation, reads the next five events or unread senders and subjects
+- **WhatsApp and Telegram:** opens a message draft after confirmation; you review and send it yourself
+- **Custom routines:** run up to five configured read-only steps after confirmation; shell commands and arbitrary plugins are not allowed
 - **Hands-free:** with `--wake-word`, Jarvis waits for "Hey Jarvis" in the terminal or GUI; Ctrl+Space starts push-to-talk and Escape or Stop interrupts speech in the window
 - **No internet needed for speech:** with `--offline`, speech is recognised on your computer
 - **Jokes, shutdown and restart** (after asking for confirmation)

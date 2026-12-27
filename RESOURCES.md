@@ -15,7 +15,7 @@ Jarvis can already pass questions it doesn't understand to an AI model (see [AI 
 👉 [Introduction to Generative AI](https://www.mygreatlearning.com/academy/premium/master-generative-ai)
 
 ### 👁️ Computer Vision
-To make the assistant more advanced, computer vision can be introduced for features like face detection and gesture control. Learning image and video processing fundamentals is a good starting point.  
+To make the assistant more advanced, computer vision can be introduced for features like gesture control and object detection. Learning image and video processing fundamentals is a good starting point.
 👉 [Computer Vision Essentials](https://www.mygreatlearning.com/academy/learn-for-free/courses/computer-vision-essentials)
 
 ### 📄 Related Reading

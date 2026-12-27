@@ -34,7 +34,7 @@
 
 <img src="Images/gui.png" alt="The Jarvis window: an animated orb above the conversation, with a text box and a Speak button" width="420">
 
-The window above opens with `--gui`, and there's a screenshot of every feature in the [detailed walkthrough](Jarvis/README.md). In the terminal (`--text` mode shown here, voice mode looks the same) a session looks like this:
+The window above opens with `--gui`. The [detailed walkthrough](Jarvis/README.md) shows selected core features; this README lists the full command set and optional integrations. In the terminal (`--text` mode shown here, voice mode looks the same) a session looks like this:
 
 ```text
 Jarvis: Welcome back, Tony!
@@ -61,6 +61,9 @@ Jarvis: Alan Mathison Turing was an English mathematician and logician widely re
 | "Dictionary definition of hello" | Looks up an English word through Free Dictionary API after confirmation |
 | "Latest news headlines" | Reads up to three BBC News RSS headlines after confirmation |
 | "Search Google for Python tutorials" | Opens a Google search in your browser |
+| "Calendar events" / "Unread email" | Reads upcoming Google Calendar events or unread Gmail sender/subject after confirmation (optional setup) |
+| "Run routine morning" / "Ask AI to run a routine..." | Runs a configured read-only routine after confirmation; AI can only select an existing safe routine |
+| "Send a WhatsApp/Telegram message..." | Opens a confirmed message draft for you to review and send |
 | "Open YouTube" / "Open github dot com" / "Open calculator" | Opens a website or an app |
 | "Open saved file report" / "Open saved folder documents" | Opens a configured file or folder after confirmation (English commands) |
 | "Play music" / "Play Believer" | Plays a random (or matching) song from your `Music` folder |
@@ -144,6 +147,7 @@ flowchart LR
 | [PyAutoGUI](https://pypi.org/project/PyAutoGUI/) + [Pillow](https://pypi.org/project/pillow/) | Screenshots (and volume keys on Windows) |
 | [psutil](https://pypi.org/project/psutil/) | Battery, CPU and memory information |
 | [pyjokes](https://pypi.org/project/pyjokes/) | Programming jokes |
+| [Google API client](https://pypi.org/project/google-api-python-client/) + [Google Auth](https://pypi.org/project/google-auth-oauthlib/) *(optional)* | Read-only Calendar and Gmail access |
 | tkinter (built into Python) | The `--gui` window |
 | [openWakeWord](https://github.com/dscripka/openWakeWord) *(optional)* | "Hey Jarvis" wake word |
 | [Vosk](https://alphacephei.com/vosk/) *(optional)* | Offline speech recognition |
@@ -193,8 +197,11 @@ flowchart LR
    pip install .              # the basics
    pip install ".[wakeword]"  # + "Hey Jarvis" wake word
    pip install ".[offline]"   # + offline speech recognition
-   pip install ".[all]"       # everything
+   pip install ".[google]"    # + Google Calendar/Gmail (requires OAuth setup)
+   pip install ".[all]"       # all optional integrations
    ```
+   Each [release](https://github.com/kishanrajput23/Jarvis-Desktop-Voice-Assistant/releases) also has a ready-made
+   wheel: download the `.whl` file and run `pip install <file>.whl` (add extras with `"<file>.whl[google]"`).
 
 5. **Run the assistant**
    ```bash
@@ -231,6 +238,9 @@ Shutdown, restart, exit and note deletion are never selected by fuzzy matching.
 Clipboard actions, screen locking and saved file/folder shortcuts are also excluded.
 Debug messages contain command names and error types rather than command text. Normal console output still
 includes conversation text, and existing error messages may include exception details; review output before sharing it.
+To prepare a message, say “send a WhatsApp message to +15551234567 saying hello” or “send a Telegram message to @username saying hello”.
+Jarvis asks for confirmation and places the text in a draft link for the selected service; it never sends the message.
+Review the draft and send it yourself in the app.
 
 ## 📌Configuration
 
@@ -248,7 +258,8 @@ The GUI's **Settings** button lets you edit the assistant name, your name, langu
   "websites": { "my blog": "https://example.com" },
   "apps": { "spotify": "start spotify:", "notes app": "notepad C:/notes.txt" },
   "paths": { "report": "C:\\Users\\Tony\\Documents\\report.pdf", "documents": "C:\\Users\\Tony\\Documents" },
-  "ai": { "enabled": false, "base_url": "http://localhost:11434/v1", "model": "llama3.2" }
+  "ai": { "enabled": false, "base_url": "http://localhost:11434/v1", "model": "llama3.2" },
+  "routines": { "morning": ["time", "tell me a joke"] }
 }
 ```
 
@@ -263,9 +274,41 @@ The GUI's **Settings** button lets you edit the assistant name, your name, langu
 | `apps` | Extra apps to open: the name you say, then the command to run. Notepad, Calculator, VS Code and a few more are built in |
 | `paths` | Named absolute paths for "open saved file/folder" commands. Jarvis confirms before accessing or opening them |
 | `ai` | Settings for [AI answers](#ai-answers) |
+| `routines` | Named sequences of up to five supported read-only commands; Jarvis confirms before running them |
 
 Replace the example paths with paths on your computer. Escape backslashes as `\\` in JSON. A configured
 path can launch its associated application or run an executable; only add and confirm paths you trust.
+Routines accept command phrases in the active language, but only time, date, joke, battery, and system info
+commands are allowed. They cannot run shell commands or arbitrary plugins.
+With `--ai`, ask Jarvis to choose a configured routine; the model can return only an existing routine name, and Jarvis
+still validates its steps and asks for confirmation before running it. Model output is never executed as code or a shell command.
+
+### Google Calendar and Gmail (optional)
+
+Google access is opt-in and read-only. Install the extra, create a Google Cloud OAuth client for a desktop app,
+enable the Calendar and Gmail APIs, and point Jarvis at the downloaded client file:
+
+```bash
+pip install -e ".[google]"
+```
+
+On Windows PowerShell, set the downloaded client file path with:
+
+```powershell
+$env:JARVIS_GOOGLE_CLIENT_SECRETS = "C:\path\to\client_secret.json"
+```
+
+On macOS or Linux:
+
+```bash
+export JARVIS_GOOGLE_CLIENT_SECRETS="/path/to/client_secret.json"
+```
+
+On first use, Jarvis opens Google's consent page. It stores separate tokens in `~/.jarvis` (or the folder set by
+`JARVIS_HOME`). Calendar access uses an events-only read-only scope. Gmail API requests fetch unread message
+sender and subject metadata only, not message bodies, but Google's `gmail.readonly` OAuth scope grants broader
+read-only access to Gmail. Keep the OAuth client file and token files private, and never commit them. Jarvis asks
+for confirmation before reading events or email.
 
 ### AI answers
 
@@ -310,21 +353,24 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full checklist.
 
 ```bash
 pip install pytest pytest-cov ruff
-pytest --cov=jarvis --cov=jarvis_gui --cov-report=term-missing
+pytest --cov=jarvis --cov=jarvis_gui --cov=ai_services --cov=google_services --cov-report=term-missing
 ruff check .
 ```
 
 ## 📌Roadmap
 
-Done recently: graphical window, GUI settings, speech interruption, music playback controls, wake word, offline speech recognition, AI answers, Hindi, weather, timers and reminders.
+Done recently: graphical window, GUI settings, speech interruption, music playback controls, safe AI-selected routines,
+read-only Google Calendar/Gmail, confirmed message drafts, wake word, offline speech recognition, AI answers, Hindi,
+weather, timers and reminders.
 
 Ideas for what's next (contributions welcome!):
 
-- [ ] Read out calendar events and unread email
+- [x] Read upcoming Google Calendar events and unread Gmail sender/subject after confirmation (optional OAuth setup)
 - [x] Control music playback (pause, next song)
-- [ ] Send WhatsApp or Telegram messages
+- [x] Prepare WhatsApp and Telegram message drafts after confirmation (you send them yourself)
+- [x] Run configured read-only routines after confirmation
+- [x] Let AI select only configured safe routines, with confirmation before execution
 - [ ] More languages (Spanish, German, ...)
-- [ ] Face recognition to greet different users
 - [ ] Packaged installers for Windows and macOS
 
 ## 📌Contributing
